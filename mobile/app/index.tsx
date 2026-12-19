@@ -1,25 +1,22 @@
 import { Link } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { DirectionsTest } from '../src/components/DirectionsTest';
 import { LocationTest } from '../src/components/LocationTest';
 import { NotificationTest } from '../src/components/NotificationTest';
 
 export default function Phase0Screen() {
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Phase 0 risk test</Text>
+    <ScrollView className="flex-1 bg-slate-50" contentContainerClassName="gap-4 p-4">
+      <View className="rounded-2xl bg-emerald-600 p-5">
+        <Text className="text-2xl font-bold text-white">Phase 0 risk test</Text>
+        <Text className="mt-1 text-emerald-100">Styling, location, QR, directions, push</Text>
+      </View>
       <LocationTest />
       <DirectionsTest />
-      <Link href="/scan" style={styles.link}>
+      <Link href="/scan" className="rounded-xl bg-white p-4 text-base font-semibold text-blue-600">
         Scan a QR code
       </Link>
       <NotificationTest />
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: 16, gap: 16 },
-  title: { fontSize: 22, fontWeight: '700' },
-  link: { fontSize: 16, color: '#2563eb' },
-});

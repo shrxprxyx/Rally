@@ -77,7 +77,9 @@ Run from the repository root:
 ```powershell
 npx supabase start                  # database, login, storage, live updates
 pnpm --filter api db:migrate
-pnpm --filter api start:dev         # API on port 3000
+pnpm --filter api db:seed            # sample facilities and courts (optional)
+pnpm --filter api build:watch       # keeps api/dist up to date (leave running)
+pnpm --filter api start:dev         # API on port 3000, restarts on rebuild
 ```
 
 In a second window, with the phone connected by USB:

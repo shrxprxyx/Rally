@@ -11,7 +11,7 @@
     "db:seed": "tsx --env-file=../.env src/db/seed.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node --env-file-if-exists=../.env ../node_modules/vitest/vitest.mjs run",
     "build:watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput"
   },
   "dependencies": {

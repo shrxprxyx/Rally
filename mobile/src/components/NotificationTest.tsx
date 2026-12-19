@@ -27,7 +27,9 @@ export function NotificationTest() {
     });
     try {
       const token = await Notifications.getDevicePushTokenAsync();
-      setText(`FCM token: ${String(token.data).slice(0, 24)}…`);
+      // Phase 0 only: full token, so it can be copied to send a test push.
+      console.log('FCM token:', token.data);
+      setText(`FCM token: ${String(token.data)}`);
     } catch (e) {
       setText(`No FCM token (add google-services.json): ${String(e)}`);
     }
@@ -36,7 +38,7 @@ export function NotificationTest() {
   return (
     <View style={{ gap: 8 }}>
       <Button title="Test notification" onPress={run} />
-      <Text>{text}</Text>
+      <Text selectable>{text}</Text>
     </View>
   );
 }

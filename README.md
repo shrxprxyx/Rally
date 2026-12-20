@@ -113,4 +113,4 @@ The file appears in `mobile\android\app\build\outputs\apk\release\app-release.ap
 
 The most important test sends many bookings for one slot and checks that exactly one succeeds. Run k6 load tests only against the local API, never against free hosts.
 
-API tests sign in real test users, so start the local Supabase stack first (`supabase start`) and fill the Supabase keys in `.env` from `supabase status -o env`. The API checks logins against Supabase's published signing keys, so a hosted project must use asymmetric JWT signing keys.
+API tests sign in real test users, so start the local Supabase stack first (`supabase start`) and fill the Supabase keys in `.env` from `supabase status -o env`. Court photos use a `court-images` storage bucket declared in `supabase/config.jsonc`; `supabase start` creates it, and on a stack that is already running `supabase seed buckets` does. The API checks logins against Supabase's published signing keys, so a hosted project must use asymmetric JWT signing keys.

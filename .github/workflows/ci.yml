@@ -34,6 +34,17 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # API tests sign in real test users, so they need Supabase Auth. Only the auth services are started.
+      - uses: supabase/setup-cli@v1
+      - name: Start Supabase Auth
+        run: |
+          supabase start -x realtime,storage-api,imgproxy,edge-runtime,studio,mailpit,vector,postgres-meta,postgrest,logflare,supavisor
+          supabase status -o env > status.env
+          get() { grep "^$1=" status.env | cut -d= -f2- | tr -d '"'; }
+          echo "SUPABASE_URL=$(get API_URL)" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$(get ANON_KEY)" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$(get SERVICE_ROLE_KEY)" >> "$GITHUB_ENV"
+          rm status.env
       - run: pnpm --filter @rally/shared build
       - run: pnpm -r lint
       - run: pnpm -r typecheck

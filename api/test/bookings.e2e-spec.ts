@@ -33,7 +33,7 @@ const body = (day: number, hour: number, extra: object = {}) => ({
   ...slot(day, hour),
   ...extra,
 });
-const player = () => api(url, f.playerId);
+const player = () => api(url, f.playerToken);
 const countBookings = async () => {
   const [row] = await sql`SELECT count(*)::int AS n FROM bookings WHERE court_id = ${f.courtId}`;
   return row!.n as number;
@@ -75,7 +75,7 @@ describe('POST /v1/bookings', () => {
 
   it('rejects a request without a login', async () => {
     expect((await api(url, undefined).post('/bookings', body(4, 10))).status).toBe(401);
-    expect((await api(url, 'not-a-uuid').post('/bookings', body(4, 10))).status).toBe(401);
+    expect((await api(url, 'not-a-token').post('/bookings', body(4, 10))).status).toBe(401);
   });
 
   it('rejects an invalid body with 400', async () => {
@@ -152,7 +152,7 @@ describe('Idempotency-Key', () => {
   it('keeps keys separate for each user', async () => {
     const headers = { 'idempotency-key': `key-${randomUUID()}` };
     const mine = await player().post('/bookings', body(9, 10), headers);
-    const theirs = await api(url, other.playerId).post('/bookings', { ...body(9, 10), courtId: other.courtId }, headers);
+    const theirs = await api(url, other.playerToken).post('/bookings', { ...body(9, 10), courtId: other.courtId }, headers);
     expect(mine.status).toBe(201);
     expect(theirs.status).toBe(201);
     expect((await theirs.json()).id).not.toBe((await mine.json()).id);
@@ -166,7 +166,7 @@ describe('Idempotency-Key', () => {
 describe('GET /v1/bookings', () => {
   it('lists only own bookings, newest start first, with pagination', async () => {
     for (const hour of [10, 11, 12]) await player().post('/bookings', body(20, hour));
-    await api(url, other.playerId).post('/bookings', { ...body(20, 10), courtId: other.courtId });
+    await api(url, other.playerToken).post('/bookings', { ...body(20, 10), courtId: other.courtId });
 
     const all = await (await player().get('/bookings?limit=100')).json();
     expect(all.items.every((b: { courtId: string }) => b.courtId === f.courtId)).toBe(true);
@@ -196,7 +196,7 @@ describe('GET /v1/bookings/:id', () => {
 
   it("returns 404 for someone else's booking", async () => {
     const created = await (await player().post('/bookings', body(21, 11))).json();
-    expect((await api(url, other.playerId).get(`/bookings/${created.id}`)).status).toBe(404);
+    expect((await api(url, other.playerToken).get(`/bookings/${created.id}`)).status).toBe(404);
   });
 
   it('returns 404 for an unknown id and 400 for a malformed one', async () => {

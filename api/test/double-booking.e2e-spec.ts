@@ -35,7 +35,7 @@ const rowCount = async (day: number, hour: number) => {
 
 describe('POST /v1/bookings under concurrency', () => {
   it('gives one slot to exactly one of many simultaneous requests', async () => {
-    const client = api(url, f.playerId);
+    const client = api(url, f.playerToken);
     const responses = await Promise.all(Array.from({ length: CONCURRENT_REQUESTS }, () => client.post('/bookings', body(10, 10))));
     const statuses = responses.map((r) => r.status);
 
@@ -47,20 +47,20 @@ describe('POST /v1/bookings under concurrency', () => {
   });
 
   it('lets back-to-back slots both succeed', async () => {
-    const client = api(url, f.playerId);
+    const client = api(url, f.playerToken);
     const first = await client.post('/bookings', body(11, 10));
     const second = await client.post('/bookings', body(11, 11));
     expect([first.status, second.status]).toEqual([201, 201]);
   });
 
   it('lets simultaneous requests for adjacent slots both succeed', async () => {
-    const client = api(url, f.playerId);
+    const client = api(url, f.playerToken);
     const responses = await Promise.all([client.post('/bookings', body(12, 10)), client.post('/bookings', body(12, 11))]);
     expect(responses.map((r) => r.status)).toEqual([201, 201]);
   });
 
   it('frees the slot again after a cancellation', async () => {
-    const client = api(url, f.playerId);
+    const client = api(url, f.playerToken);
     expect((await client.post('/bookings', body(13, 10))).status).toBe(201);
     await sql`UPDATE bookings SET status = 'cancelled' WHERE court_id = ${f.courtId} AND start_time = ${slot(13, 10).startTime}`;
     expect((await client.post('/bookings', body(13, 10))).status).toBe(201);

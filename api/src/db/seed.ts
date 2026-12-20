@@ -5,7 +5,7 @@ import { loadEnv } from '../config/env.js';
 import * as s from './schema/index.js';
 
 // Sample data for local work. Fixed IDs make it safe to run twice.
-// These profiles have no Supabase login yet; part 3 adds real test users.
+// These profiles have no Supabase login. They own the sample courts. Real users sign up and create their own profile.
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const PLAYER_ID = '00000000-0000-4000-8000-000000000002';
 const STARTING_BALANCE_PAISE = 500_000; // simulated payment

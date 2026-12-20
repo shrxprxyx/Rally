@@ -25,11 +25,22 @@ export const availabilitySlotSchema = z
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
-  photoPath: z.string().optional(),
+  photoPath: z.string().max(255).optional(),
   homeLocation: z.object({ lat: latitudeSchema, lng: longitudeSchema }).optional(),
-  sports: z.array(playerSportSchema).optional(),
+  sports: z
+    .array(playerSportSchema)
+    .refine((list) => new Set(list.map((s) => s.sport)).size === list.length, { message: 'List each sport once' })
+    .optional(),
   availability: z.array(availabilitySlotSchema).optional(),
 });
 
+// Body of PATCH /v1/me. The first call creates the profile and must carry `role` and `name` (ACC-2).
+// The role can never change after that. Availability arrives with the game-finding phase, so it is not accepted yet.
+export const updateMeSchema = updateProfileSchema
+  .omit({ availability: true })
+  .extend({ role: roleSchema.optional() })
+  .strict();
+
 export type Role = z.infer<typeof roleSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;

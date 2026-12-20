@@ -3,7 +3,11 @@ import { z } from 'zod';
 // Only what the API reads today. Add each variable in the part that first uses it.
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
+  SUPABASE_URL: z.url(),
   PORT: z.coerce.number().int().positive().default(3000),
+  // Requests per minute for one user (or one IP when not logged in). Booking is stricter (NFR-9).
+  API_RATE_LIMIT: z.coerce.number().int().positive().default(120),
+  BOOKING_RATE_LIMIT: z.coerce.number().int().positive().default(20),
 });
 
 export type Env = z.infer<typeof envSchema>;

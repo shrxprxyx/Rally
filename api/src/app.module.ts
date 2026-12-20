@@ -1,7 +1,28 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthGuard } from './common/guards/auth.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
+import { UserThrottlerGuard } from './common/guards/user-throttler.guard.js';
+import { loadEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { BookingsModule } from './modules/bookings/bookings.module.js';
 import { HealthController } from './modules/health/health.controller.js';
+import { ProfilesModule } from './modules/profiles/profiles.module.js';
 
-@Module({ imports: [DbModule, BookingsModule], controllers: [HealthController] })
+@Module({
+  imports: [
+    DbModule,
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: () => loadEnv().API_RATE_LIMIT }] }),
+    ProfilesModule,
+    BookingsModule,
+  ],
+  controllers: [HealthController],
+  // Order matters: log in first, so the rate limit can count per user, then check the role.
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+})
 export class AppModule {}

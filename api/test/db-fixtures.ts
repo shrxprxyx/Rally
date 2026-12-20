@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
+import { createAuthUser } from './auth-fixtures.js';
 
 // Creates an isolated owner, verified facility, bookable court and player, so tests never touch seed data.
+// The player is a real Supabase user, and `playerToken` is their access token. The owner is only a profile row.
 // The court offers badminton in 60-minute slots, 06:00 to 22:00 (Asia/Kolkata) every day.
 export async function createFixtures(sql: postgres.Sql) {
   const ownerId = randomUUID();
-  const playerId = randomUUID();
+  const player = await createAuthUser();
+  const playerId = player.id;
   const facilityId = randomUUID();
   const courtId = randomUUID();
   await sql`INSERT INTO profiles (id, role, name) VALUES (${ownerId}, 'court_owner', 'Test Owner'), (${playerId}, 'player', 'Test Player')`;
@@ -17,6 +20,7 @@ export async function createFixtures(sql: postgres.Sql) {
   return {
     ownerId,
     playerId,
+    playerToken: player.token,
     courtId,
     async cleanup() {
       await sql`DELETE FROM bookings WHERE court_id = ${courtId}`;
@@ -26,6 +30,7 @@ export async function createFixtures(sql: postgres.Sql) {
       await sql`DELETE FROM courts WHERE id = ${courtId}`;
       await sql`DELETE FROM facilities WHERE id = ${facilityId}`;
       await sql`DELETE FROM profiles WHERE id IN (${ownerId}, ${playerId})`;
+      await player.remove();
     },
   };
 }

@@ -1,24 +1,41 @@
 import { type CanActivate, type ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Role } from '@rally/shared';
 import type { Request } from 'express';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
+import { loadEnv } from '../../config/env.js';
+import { IS_PUBLIC } from '../decorators/public.decorator.js';
 
-export type AuthUser = { id: string };
+// `role` is filled in by RolesGuard, and only on routes that use @Roles().
+export type AuthUser = { id: string; role?: Role };
 export type AuthedRequest = Request & { user?: AuthUser };
 
-const DEV_USER_HEADER = 'x-dev-user-id';
-const uuid = z.uuid();
+const userId = z.uuid();
 
-// TEMPORARY stand-in for login (phase 1, part 2). It trusts a header, so it refuses to run in production.
-// Part 3 replaces this with Supabase token checking. Routes keep `@UseGuards(AuthGuard)` and `@CurrentUser()`.
+// Global guard: every route needs a valid Supabase access token unless it is marked @Public().
+// Supabase signs tokens with its own key pair. We fetch the public keys (and cache them), so no secret is needed here.
 @Injectable()
 export class AuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  private readonly issuer = `${loadEnv().SUPABASE_URL.replace(/\/$/, '')}/auth/v1`;
+  private readonly keys = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`));
+
+  constructor(private readonly reflector: Reflector) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, [context.getHandler(), context.getClass()])) {
+      return true;
+    }
     const req = context.switchToHttp().getRequest<AuthedRequest>();
-    const id = req.header(DEV_USER_HEADER);
-    if (process.env.NODE_ENV === 'production' || !id || !uuid.safeParse(id).success) {
+    const [scheme, token] = (req.header('authorization') ?? '').split(' ');
+    if (scheme?.toLowerCase() !== 'bearer' || !token) throw new UnauthorizedException('Missing or invalid token');
+
+    try {
+      const { payload } = await jwtVerify(token, this.keys, { issuer: this.issuer, audience: 'authenticated' });
+      req.user = { id: userId.parse(payload.sub) };
+      return true;
+    } catch {
       throw new UnauthorizedException('Missing or invalid token');
     }
-    req.user = { id };
-    return true;
   }
 }

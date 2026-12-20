@@ -1,11 +1,12 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 
 // Starts the real app on a free port, so concurrent requests really are concurrent.
-export async function startApp() {
-  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+// `controllers` adds routes that exist only for a test, such as one limited to a role.
+export async function startApp(controllers: Type<unknown>[] = []) {
+  const mod = await Test.createTestingModule({ imports: [AppModule], controllers }).compile();
   const app: INestApplication = mod.createNestApplication();
   configureApp(app);
   await app.listen(0, '127.0.0.1');
@@ -25,15 +26,17 @@ const wrap = (res: Response) => ({
   json: (): Promise<any> => res.json(),
 });
 
-export function api(url: string, userId: string | undefined) {
+export function api(url: string, token: string | undefined) {
   const headers = (extra: Record<string, string> = {}) => ({
     'content-type': 'application/json',
-    ...(userId ? { 'x-dev-user-id': userId } : {}),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
     ...extra,
   });
   return {
     post: (path: string, body: unknown, extra?: Record<string, string>) =>
       fetch(`${url}/v1${path}`, { method: 'POST', headers: headers(extra), body: JSON.stringify(body) }).then(wrap),
+    patch: (path: string, body: unknown) =>
+      fetch(`${url}/v1${path}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(body) }).then(wrap),
     get: (path: string) => fetch(`${url}/v1${path}`, { headers: headers() }).then(wrap),
   };
 }

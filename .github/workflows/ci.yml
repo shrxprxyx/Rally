@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     services:
@@ -34,17 +34,30 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # API tests sign in real test users, so they need Supabase Auth. Only the auth services are started.
+      # API tests sign in real test users, so they need a local Supabase stack. Same CLI version as local development.
       - uses: supabase/setup-cli@v1
-      - name: Start Supabase Auth
+        with:
+          version: 3.7.0
+      - name: Start Supabase
         run: |
-          supabase start -x realtime,storage-api,imgproxy,edge-runtime,studio,mailpit,vector,postgres-meta,postgrest,logflare,supavisor
-          supabase status -o env > status.env
-          get() { grep "^$1=" status.env | cut -d= -f2- | tr -d '"'; }
-          echo "SUPABASE_URL=$(get API_URL)" >> "$GITHUB_ENV"
-          echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$(get ANON_KEY)" >> "$GITHUB_ENV"
-          echo "SUPABASE_SERVICE_ROLE_KEY=$(get SERVICE_ROLE_KEY)" >> "$GITHUB_ENV"
-          rm status.env
+          supabase start
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          # Fail here, with the names that were printed (never the values), instead of failing later in the tests.
+          get() {
+            local value
+            value=$(grep "^$1=" "$RUNNER_TEMP/supabase.env" | cut -d= -f2- | tr -d '"') || true
+            if [ -z "$value" ]; then
+              echo "supabase status did not print $1. It printed: $(cut -d= -f1 "$RUNNER_TEMP/supabase.env" | tr '\n' ' ')" >&2
+              exit 1
+            fi
+            echo "$value"
+          }
+          {
+            echo "SUPABASE_URL=$(get API_URL)"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$(get ANON_KEY)"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(get SERVICE_ROLE_KEY)"
+          } >> "$GITHUB_ENV"
+          rm "$RUNNER_TEMP/supabase.env"
       - run: pnpm --filter @rally/shared build
       - run: pnpm -r lint
       - run: pnpm -r typecheck

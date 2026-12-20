@@ -135,15 +135,16 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
-    // Uncomment to configure local storage buckets
-    // "buckets": {
-    //   "images": {
-    //     "public": false,
-    //     "file_size_limit": "50MiB",
-    //     "allowed_mime_types": ["image/png", "image/jpeg"],
-    //     "objects_path": "./images"
-    //   }
-    // },
+    // Court photos. Anyone can read them, but nobody can write directly: uploads go through a signed link
+    // that only the API can create (POST /v1/owner/courts/:id/uploads). On a hosted project, create the same
+    // bucket by hand: name court-images, public, 5 MB limit, jpeg/png/webp only.
+    "buckets": {
+      "court-images": {
+        "public": true,
+        "file_size_limit": "5MiB",
+        "allowed_mime_types": ["image/jpeg", "image/png", "image/webp"]
+      }
+    },
 
     // Allow connections via S3 compatible clients
     "s3_protocol": {

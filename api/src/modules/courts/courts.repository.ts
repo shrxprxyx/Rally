@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, max } from 'drizzle-orm';
 import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
-import { bookings, courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
+import { bookings, courtImages, courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
 
 type Sport = (typeof courtSports.$inferSelect)['sport'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -97,6 +97,35 @@ export class CourtsRepository {
     return deleted.length > 0;
   }
 
+  async countImages(courtId: string): Promise<number> {
+    const [row] = await this.db.select({ n: count() }).from(courtImages).where(eq(courtImages.courtId, courtId));
+    return row!.n;
+  }
+
+  // Adds the photo after the last one. Locking the court row makes two adds at once line up, so they cannot take
+  // the same position. Adding a path that is already there changes nothing and returns the existing photo.
+  addImage(courtId: string, path: string, maxImages: number) {
+    return this.db.transaction(async (tx) => {
+      await tx.select({ id: courts.id }).from(courts).where(eq(courts.id, courtId)).for('update');
+      const [existing] = await tx.select().from(courtImages).where(and(eq(courtImages.courtId, courtId), eq(courtImages.path, path)));
+      if (existing) return { image: existing };
+
+      const [stats] = await tx.select({ n: count(), last: max(courtImages.position) }).from(courtImages).where(eq(courtImages.courtId, courtId));
+      if (stats!.n >= maxImages) return { full: true as const };
+      const [image] = await tx.insert(courtImages).values({ courtId, path, position: (stats!.last ?? -1) + 1 }).returning();
+      return { image: image! };
+    });
+  }
+
+  // Returns the file path so the caller can remove the file too, or undefined if the court has no such photo.
+  async deleteImage(courtId: string, imageId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .delete(courtImages)
+      .where(and(eq(courtImages.id, imageId), eq(courtImages.courtId, courtId)))
+      .returning({ path: courtImages.path });
+    return row?.path;
+  }
+
   async findOne(id: string) {
     return (await this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.id, id))))[0];
   }
@@ -110,14 +139,15 @@ export class CourtsRepository {
     await tx.insert(courtSports).values(sports.map((sport) => ({ courtId, sport })));
   }
 
-  // Adds each court's sports, weekly hours and prices, using three queries however many courts there are.
+  // Adds each court's sports, weekly hours, prices and photos, using four queries however many courts there are.
   private async withDetails(rows: { id: string }[]) {
     const ids = rows.map((r) => r.id);
     if (ids.length === 0) return [];
-    const [sports, hours, prices] = await Promise.all([
+    const [sports, hours, prices, images] = await Promise.all([
       this.db.select().from(courtSports).where(inArray(courtSports.courtId, ids)).orderBy(asc(courtSports.sport)),
       this.db.select().from(operatingHours).where(inArray(operatingHours.courtId, ids)).orderBy(asc(operatingHours.weekday)),
       this.db.select().from(priceRules).where(inArray(priceRules.courtId, ids)).orderBy(asc(priceRules.sport), asc(priceRules.weekday), asc(priceRules.startTime)),
+      this.db.select().from(courtImages).where(inArray(courtImages.courtId, ids)).orderBy(asc(courtImages.position)),
     ]);
     return (rows as (typeof courts.$inferSelect)[]).map((court) => ({
       ...court,
@@ -128,6 +158,7 @@ export class CourtsRepository {
       prices: prices
         .filter((p) => p.courtId === court.id)
         .map((p) => ({ sport: p.sport, weekday: p.weekday, startTime: clock(p.startTime), endTime: clock(p.endTime), pricePaise: p.pricePaise })),
+      images: images.filter((i) => i.courtId === court.id).map((i) => ({ id: i.id, path: i.path, position: i.position })),
     }));
   }
 }

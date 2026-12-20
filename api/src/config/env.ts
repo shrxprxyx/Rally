@@ -4,6 +4,8 @@ import { z } from 'zod';
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   SUPABASE_URL: z.url(),
+  // Server only. Lets the API create signed upload links for court photos. Never send it to the app.
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   PORT: z.coerce.number().int().positive().default(3000),
   // Requests per minute for one user (or one IP when not logged in). Booking is stricter (NFR-9).
   API_RATE_LIMIT: z.coerce.number().int().positive().default(120),

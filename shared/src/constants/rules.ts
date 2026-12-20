@@ -31,6 +31,9 @@ export const RULES = {
     minCountedGames: 3,
     commitmentCutoffHours: 6,
   },
+  court: {
+    maxImages: 10,
+  },
   wallet: {
     // Simulated money (BKG-5). Caps one "add money" request.
     maxTopUpPaise: 1_000_000,

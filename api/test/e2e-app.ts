@@ -39,6 +39,7 @@ export function api(url: string, token: string | undefined) {
       fetch(`${url}/v1${path}`, { method: 'PUT', headers: headers(), body: JSON.stringify(body) }).then(wrap),
     patch: (path: string, body: unknown) =>
       fetch(`${url}/v1${path}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(body) }).then(wrap),
+    delete: (path: string) => fetch(`${url}/v1${path}`, { method: 'DELETE', headers: headers() }).then((res) => ({ status: res.status })),
     get: (path: string) => fetch(`${url}/v1${path}`, { headers: headers() }).then(wrap),
   };
 }

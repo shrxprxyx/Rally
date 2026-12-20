@@ -74,6 +74,14 @@ export const setPricesSchema = z.object({
     .refine((list) => !hasOverlap(list), { message: 'Price ranges for the same sport and weekday must not overlap' }),
 });
 
+// Court photos (OWN-3). The API hands out a signed upload link; the app uploads straight to Storage, then registers the path.
+export const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
+export const imageContentTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const requestUploadSchema = z.object({ contentType: imageContentTypeSchema });
+export const addImageSchema = z.object({
+  path: z.string().regex(/^courts\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/, 'Not a path from POST /owner/courts/:id/uploads'),
+});
+
 export const createBlockSchema = z
   .object({ startTime: utcDateTimeSchema, endTime: utcDateTimeSchema })
   .refine((b) => b.startTime < b.endTime, { message: 'startTime must be before endTime' });
@@ -84,3 +92,5 @@ export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;
 export type SetPricesInput = z.infer<typeof setPricesSchema>;
 export type CreateBlockInput = z.infer<typeof createBlockSchema>;
+export type RequestUploadInput = z.infer<typeof requestUploadSchema>;
+export type AddImageInput = z.infer<typeof addImageSchema>;

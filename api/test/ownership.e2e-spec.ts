@@ -99,6 +99,9 @@ describe('courts', () => {
     expect((await as.post(`/owner/courts/${courtId}/blocks`, { ...block, startTime: '2031-02-04T04:30:00.000Z', endTime: '2031-02-04T05:30:00.000Z' })).status).toBe(403);
     expect((await as.get(`/owner/courts/${courtId}/blocks`)).status).toBe(403);
     expect((await del(ben.token, courtId, blockId)).status).toBe(403);
+    expect((await as.post(`/owner/courts/${courtId}/uploads`, { contentType: 'image/png' })).status).toBe(403);
+    expect((await as.post(`/owner/courts/${courtId}/images`, { path: `courts/${courtId}/${randomUUID()}.png` })).status).toBe(403);
+    expect((await as.delete(`/owner/courts/${courtId}/images/${randomUUID()}`)).status).toBe(403);
 
     expect(await courtCount()).toBe(before);
     expect(await courtName()).toBe('Ana Court 2');
@@ -114,6 +117,7 @@ describe('courts', () => {
     expect((await api(url, ana.token).post(`/owner/courts/${randomUUID()}/blocks`, block)).status).toBe(404);
     expect((await api(url, ana.token).get(`/owner/courts/${randomUUID()}/blocks`)).status).toBe(404);
     expect((await del(ana.token, randomUUID(), blockId)).status).toBe(404);
+    expect((await api(url, ana.token).post(`/owner/courts/${randomUUID()}/uploads`, { contentType: 'image/png' })).status).toBe(404);
   });
 });
 
@@ -136,6 +140,9 @@ describe('players', () => {
     expect((await as.post(`/owner/courts/${courtId}/blocks`, block)).status).toBe(403);
     expect((await as.get(`/owner/courts/${courtId}/blocks`)).status).toBe(403);
     expect((await del(player.token, courtId, blockId)).status).toBe(403);
+    expect((await as.post(`/owner/courts/${courtId}/uploads`, { contentType: 'image/png' })).status).toBe(403);
+    expect((await as.post(`/owner/courts/${courtId}/images`, { path: `courts/${courtId}/${randomUUID()}.png` })).status).toBe(403);
+    expect((await as.delete(`/owner/courts/${courtId}/images/${randomUUID()}`)).status).toBe(403);
     expect(await blockRows()).toBe(1);
   });
 

@@ -1,26 +1,41 @@
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { CreateBlockInput, CreateCourtInput, Pagination, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { IMAGE_EXTENSIONS, RULES, type AddImageInput, type CreateBlockInput, type CreateCourtInput, type Pagination, type RequestUploadInput, type SetHoursInput, type SetPricesInput, type UpdateCourtInput } from '@rally/shared';
+import { randomUUID } from 'node:crypto';
 import { EXCLUSION_VIOLATION, pgErrorCode } from '../../db/pg-errors.js';
+import { StorageService } from '../storage/storage.service.js';
 import { CourtsRepository } from './courts.repository.js';
 
 // Owners can set up courts while the facility is still `pending`. Players only see them once it is verified (SRS 8.3).
 // Changing hours or sports never touches bookings that already exist, so no player is cancelled by an edit.
 @Injectable()
 export class CourtsService {
-  constructor(private readonly repo: CourtsRepository) {}
+  constructor(
+    private readonly repo: CourtsRepository,
+    private readonly storage: StorageService,
+  ) {}
+
+  // Every court the owner sees carries its photos with a ready-to-use public link.
+  private present<T extends { images: { path: string }[] }>(court: T) {
+    return { ...court, images: court.images.map((image) => ({ ...image, url: this.storage.publicUrl(image.path) })) };
+  }
+
+  private async view(id: string) {
+    const court = await this.repo.findOne(id);
+    return court && this.present(court);
+  }
 
   async create(facilityId: string, input: CreateCourtInput) {
-    return this.repo.findOne(await this.repo.insert(facilityId, input));
+    return this.view(await this.repo.insert(facilityId, input));
   }
 
   async update(id: string, input: UpdateCourtInput) {
     await this.repo.update(id, input);
-    return this.repo.findOne(id);
+    return this.view(id);
   }
 
   async setHours(id: string, { hours }: SetHoursInput) {
     await this.repo.setHours(id, hours);
-    return this.repo.findOne(id);
+    return this.view(id);
   }
 
   // Replaces all of the court's prices. A price for a sport the court does not offer is refused, so a typo
@@ -32,7 +47,7 @@ export class CourtsService {
       throw new UnprocessableEntityException({ message: `This court does not offer ${unknown.sport}`, code: 'SPORT_NOT_OFFERED' });
     }
     await this.repo.setPrices(id, prices);
-    return this.repo.findOne(id);
+    return this.view(id);
   }
 
   // Blocks time for maintenance (OWN-6). It never cancels anyone: if a booking, a request waiting for approval
@@ -53,6 +68,37 @@ export class CourtsService {
     }
   }
 
+  // Step 1 of adding a photo: a one-time link to upload one file of the given type. The path is chosen here, under
+  // the court's own folder, so an owner can only ever write into their own court's photos.
+  async requestUpload(courtId: string, { contentType }: RequestUploadInput) {
+    if ((await this.repo.countImages(courtId)) >= RULES.court.maxImages) throw this.tooManyImages();
+    return this.storage.createSignedUpload(`courts/${courtId}/${randomUUID()}.${IMAGE_EXTENSIONS[contentType]}`);
+  }
+
+  // Step 2, after the app has uploaded the file: add the photo to the court. The file must really be there.
+  async addImage(courtId: string, { path }: AddImageInput) {
+    if (!path.startsWith(`courts/${courtId}/`)) {
+      throw new BadRequestException({ message: 'That path belongs to another court', code: 'INVALID_IMAGE_PATH' });
+    }
+    if (!(await this.storage.exists(path))) {
+      throw new UnprocessableEntityException({ message: 'Upload the file first, then add it', code: 'IMAGE_NOT_UPLOADED' });
+    }
+    const result = await this.repo.addImage(courtId, path, RULES.court.maxImages);
+    if ('full' in result) throw this.tooManyImages();
+    const { id, position } = result.image;
+    return { id, path, position, url: this.storage.publicUrl(path) };
+  }
+
+  async deleteImage(courtId: string, imageId: string) {
+    const path = await this.repo.deleteImage(courtId, imageId);
+    if (!path) throw new NotFoundException('Image not found');
+    await this.storage.remove(path);
+  }
+
+  private tooManyImages() {
+    return new UnprocessableEntityException({ message: `A court can have up to ${RULES.court.maxImages} photos`, code: 'TOO_MANY_IMAGES' });
+  }
+
   async listBlocks(courtId: string, { limit, offset }: Pagination) {
     const items = await this.repo.listBlocks(courtId, new Date(), limit, offset);
     return { items, limit, offset };
@@ -64,6 +110,6 @@ export class CourtsService {
   }
 
   async list(facilityId: string) {
-    return { items: await this.repo.listForFacility(facilityId) };
+    return { items: (await this.repo.listForFacility(facilityId)).map((court) => this.present(court)) };
   }
 }

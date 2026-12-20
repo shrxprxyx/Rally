@@ -1,11 +1,15 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
+  addImageSchema,
+  type AddImageInput,
   createBlockSchema,
   type CreateBlockInput,
   createCourtSchema,
   type CreateCourtInput,
   type Pagination,
   paginationSchema,
+  requestUploadSchema,
+  type RequestUploadInput,
   setHoursSchema,
   type SetHoursInput,
   setPricesSchema,
@@ -63,6 +67,25 @@ export class CourtsController {
     @Body(new ZodValidationPipe(createBlockSchema)) body: CreateBlockInput,
   ) {
     return this.courts.createBlock(id, user.id, body);
+  }
+
+  @Post('courts/:id/uploads')
+  @OwnsResource('court')
+  requestUpload(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(requestUploadSchema)) body: RequestUploadInput) {
+    return this.courts.requestUpload(id, body);
+  }
+
+  @Post('courts/:id/images')
+  @OwnsResource('court')
+  addImage(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(addImageSchema)) body: AddImageInput) {
+    return this.courts.addImage(id, body);
+  }
+
+  @Delete('courts/:id/images/:imageId')
+  @OwnsResource('court')
+  @HttpCode(204)
+  deleteImage(@Param('id', idParam()) id: string, @Param('imageId', idParam()) imageId: string) {
+    return this.courts.deleteImage(id, imageId);
   }
 
   @Get('courts/:id/blocks')

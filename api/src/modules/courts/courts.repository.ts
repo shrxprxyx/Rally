@@ -1,0 +1,87 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { CreateCourtInput, SetHoursInput, UpdateCourtInput } from '@rally/shared';
+import { asc, eq, inArray } from 'drizzle-orm';
+import { DB, type Database } from '../../db/db.module.js';
+import { courts, courtSports, operatingHours } from '../../db/schema/index.js';
+
+type Sport = (typeof courtSports.$inferSelect)['sport'];
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+const courtColumns = {
+  id: courts.id,
+  facilityId: courts.facilityId,
+  name: courts.name,
+  description: courts.description,
+  requiresApproval: courts.requiresApproval,
+  createdAt: courts.createdAt,
+};
+
+// Postgres returns `time` as "HH:MM:SS". The API speaks "HH:MM", like the shared schemas.
+const clock = (time: string) => time.slice(0, 5);
+
+// Queries only. Ownership is checked by CourtOwnerGuard before these run.
+@Injectable()
+export class CourtsRepository {
+  constructor(@Inject(DB) private readonly db: Database) {}
+
+  insert(facilityId: string, input: CreateCourtInput) {
+    return this.db.transaction(async (tx) => {
+      const [court] = await tx.insert(courts).values({ facilityId, name: input.name, description: input.description }).returning({ id: courts.id });
+      await this.replaceSports(tx, court!.id, input.sports);
+      return court!.id;
+    });
+  }
+
+  update(id: string, input: UpdateCourtInput) {
+    return this.db.transaction(async (tx) => {
+      if (input.name !== undefined || input.description !== undefined) {
+        await tx
+          .update(courts)
+          .set({
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.description !== undefined && { description: input.description }),
+          })
+          .where(eq(courts.id, id));
+      }
+      if (input.sports) await this.replaceSports(tx, id, input.sports);
+    });
+  }
+
+  // The whole week at once: the old rows go and the new ones come in, or nothing changes.
+  setHours(courtId: string, hours: SetHoursInput['hours']) {
+    return this.db.transaction(async (tx) => {
+      await tx.delete(operatingHours).where(eq(operatingHours.courtId, courtId));
+      if (hours.length > 0) await tx.insert(operatingHours).values(hours.map((h) => ({ courtId, ...h })));
+    });
+  }
+
+  async findOne(id: string) {
+    return (await this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.id, id))))[0];
+  }
+
+  async listForFacility(facilityId: string) {
+    return this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.facilityId, facilityId)).orderBy(asc(courts.createdAt), asc(courts.id)));
+  }
+
+  private async replaceSports(tx: Tx, courtId: string, sports: Sport[]) {
+    await tx.delete(courtSports).where(eq(courtSports.courtId, courtId));
+    await tx.insert(courtSports).values(sports.map((sport) => ({ courtId, sport })));
+  }
+
+  // Adds each court's sports and weekly hours, using two queries however many courts there are.
+  private async withDetails(rows: { id: string }[]) {
+    const ids = rows.map((r) => r.id);
+    if (ids.length === 0) return [];
+    const [sports, hours] = await Promise.all([
+      this.db.select().from(courtSports).where(inArray(courtSports.courtId, ids)).orderBy(asc(courtSports.sport)),
+      this.db.select().from(operatingHours).where(inArray(operatingHours.courtId, ids)).orderBy(asc(operatingHours.weekday)),
+    ]);
+    return (rows as (typeof courts.$inferSelect)[]).map((court) => ({
+      ...court,
+      sports: sports.filter((s) => s.courtId === court.id).map((s) => s.sport),
+      hours: hours
+        .filter((h) => h.courtId === court.id)
+        .map((h) => ({ weekday: h.weekday, opensAt: clock(h.opensAt), closesAt: clock(h.closesAt), slotMinutes: h.slotMinutes })),
+    }));
+  }
+}

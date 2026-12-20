@@ -1,0 +1,49 @@
+import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import {
+  createCourtSchema,
+  type CreateCourtInput,
+  setHoursSchema,
+  type SetHoursInput,
+  updateCourtSchema,
+  type UpdateCourtInput,
+} from '@rally/shared';
+import { z } from 'zod';
+import { OwnsResource } from '../../common/decorators/owned-resource.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { CourtOwnerGuard } from '../../common/guards/court-owner.guard.js';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { CourtsService } from './courts.service.js';
+
+const idParam = () => new ZodValidationPipe(z.uuid());
+
+// Routes only. Owners only, and every route here checks the facility or court is the caller's.
+@Controller('owner')
+@Roles('court_owner')
+@UseGuards(CourtOwnerGuard)
+export class CourtsController {
+  constructor(private readonly courts: CourtsService) {}
+
+  @Post('facilities/:id/courts')
+  @OwnsResource('facility')
+  create(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(createCourtSchema)) body: CreateCourtInput) {
+    return this.courts.create(id, body);
+  }
+
+  @Get('facilities/:id/courts')
+  @OwnsResource('facility')
+  list(@Param('id', idParam()) id: string) {
+    return this.courts.list(id);
+  }
+
+  @Patch('courts/:id')
+  @OwnsResource('court')
+  update(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(updateCourtSchema)) body: UpdateCourtInput) {
+    return this.courts.update(id, body);
+  }
+
+  @Put('courts/:id/hours')
+  @OwnsResource('court')
+  setHours(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(setHoursSchema)) body: SetHoursInput) {
+    return this.courts.setHours(id, body);
+  }
+}

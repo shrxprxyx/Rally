@@ -35,6 +35,8 @@ export function api(url: string, token: string | undefined) {
   return {
     post: (path: string, body: unknown, extra?: Record<string, string>) =>
       fetch(`${url}/v1${path}`, { method: 'POST', headers: headers(extra), body: JSON.stringify(body) }).then(wrap),
+    put: (path: string, body: unknown) =>
+      fetch(`${url}/v1${path}`, { method: 'PUT', headers: headers(), body: JSON.stringify(body) }).then(wrap),
     patch: (path: string, body: unknown) =>
       fetch(`${url}/v1${path}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(body) }).then(wrap),
     get: (path: string) => fetch(`${url}/v1${path}`, { headers: headers() }).then(wrap),

@@ -15,6 +15,7 @@ let ana: Awaited<ReturnType<typeof createAuthUser>>;
 let ben: Awaited<ReturnType<typeof createAuthUser>>;
 let player: Awaited<ReturnType<typeof createAuthUser>>;
 let facilityId: string; // Ana's
+let courtId: string; // Ana's
 
 beforeAll(async () => {
   await runMigrations(databaseUrl);
@@ -23,10 +24,15 @@ beforeAll(async () => {
   ({ app, url } = await startApp());
   const created = await api(url, ana.token).post('/owner/facilities', { name: 'Ana Hub', address: 'Somewhere', location: { lat: 12.9, lng: 77.6 } });
   facilityId = (await created.json()).id;
+  const court = await api(url, ana.token).post(`/owner/facilities/${facilityId}/courts`, { name: 'Ana Court', sports: ['badminton'] });
+  courtId = (await court.json()).id;
 });
 
 afterAll(async () => {
   await app.close();
+  await sql`DELETE FROM court_sports WHERE court_id = ${courtId}`;
+  await sql`DELETE FROM operating_hours WHERE court_id = ${courtId}`;
+  await sql`DELETE FROM courts WHERE id = ${courtId}`;
   await sql`DELETE FROM facilities WHERE owner_id IN (${ana.id}, ${ben.id})`;
   await sql`DELETE FROM profiles WHERE id IN (${ana.id}, ${ben.id}, ${player.id})`;
   await Promise.all([ana.remove(), ben.remove(), player.remove()]);
@@ -53,6 +59,38 @@ describe('facilities', () => {
   });
 });
 
+describe('courts', () => {
+  const hours = { hours: [{ weekday: 1, opensAt: '06:00', closesAt: '22:00', slotMinutes: 60 }] };
+  const courtName = async () => (await sql`SELECT name FROM courts WHERE id = ${courtId}`)[0]!.name as string;
+  const courtCount = async () => (await sql`SELECT count(*)::int AS n FROM courts WHERE facility_id = ${facilityId}`)[0]!.n as number;
+  const hourRows = async () => (await sql`SELECT count(*)::int AS n FROM operating_hours WHERE court_id = ${courtId}`)[0]!.n as number;
+
+  it('lets the owner manage their own court', async () => {
+    const as = api(url, ana.token);
+    expect((await as.patch(`/owner/courts/${courtId}`, { name: 'Ana Court 2' })).status).toBe(200);
+    expect((await as.put(`/owner/courts/${courtId}/hours`, hours)).status).toBe(200);
+    expect(await hourRows()).toBe(1);
+  });
+
+  it('returns 403 to another owner on every court route, and changes nothing', async () => {
+    const as = api(url, ben.token);
+    const before = await courtCount();
+    expect((await as.post(`/owner/facilities/${facilityId}/courts`, { name: 'Ben court', sports: ['tennis'] })).status).toBe(403);
+    expect((await as.get(`/owner/facilities/${facilityId}/courts`)).status).toBe(403);
+    expect((await as.patch(`/owner/courts/${courtId}`, { name: 'Ben was here' })).status).toBe(403);
+    expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
+
+    expect(await courtCount()).toBe(before);
+    expect(await courtName()).toBe('Ana Court 2');
+    expect(await hourRows()).toBe(1);
+  });
+
+  it('returns 404 for a court that does not exist', async () => {
+    expect((await api(url, ana.token).patch(`/owner/courts/${randomUUID()}`, { name: 'x' })).status).toBe(404);
+    expect((await api(url, ana.token).put(`/owner/courts/${randomUUID()}/hours`, hours)).status).toBe(404);
+  });
+});
+
 describe('players', () => {
   it('get 403 on every /owner route, even for their own id', async () => {
     const as = api(url, player.token);
@@ -60,6 +98,14 @@ describe('players', () => {
     expect((await as.get('/owner/facilities')).status).toBe(403);
     expect((await as.patch(`/owner/facilities/${facilityId}`, { name: 'x' })).status).toBe(403);
     expect(await facilityName()).toBe('Ana Renamed');
+  });
+
+  it('get 403 on every court route as well', async () => {
+    const as = api(url, player.token);
+    expect((await as.post(`/owner/facilities/${facilityId}/courts`, { name: 'x', sports: ['tennis'] })).status).toBe(403);
+    expect((await as.get(`/owner/facilities/${facilityId}/courts`)).status).toBe(403);
+    expect((await as.patch(`/owner/courts/${courtId}`, { name: 'x' })).status).toBe(403);
+    expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
   });
 
   it('and anyone without a login gets 401', async () => {

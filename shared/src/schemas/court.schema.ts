@@ -7,13 +7,22 @@ import {
   weekdaySchema,
 } from './common';
 
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 export const createCourtSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().max(2000).optional(),
-  sports: z.array(sportSchema).min(1),
+  sports: z
+    .array(sportSchema)
+    .min(1)
+    .refine((list) => new Set(list).size === list.length, { message: 'List each sport once' }),
 });
 
-export const updateCourtSchema = createCourtSchema.partial();
+// Unknown fields are rejected. Approval is switched on in its own part, not here.
+export const updateCourtSchema = createCourtSchema
+  .partial()
+  .strict()
+  .refine((c) => Object.keys(c).length > 0, { message: 'Send at least one field to change' });
 
 export const operatingHoursSchema = z
   .object({
@@ -22,9 +31,17 @@ export const operatingHoursSchema = z
     closesAt: timeOfDaySchema,
     slotMinutes: z.number().int().min(15).max(240),
   })
-  .refine((h) => h.opensAt < h.closesAt, { message: 'opensAt must be before closesAt' });
+  .refine((h) => h.opensAt < h.closesAt, { message: 'opensAt must be before closesAt' })
+  .refine((h) => h.opensAt >= h.closesAt || toMinutes(h.closesAt) - toMinutes(h.opensAt) >= h.slotMinutes, {
+    message: 'The opening hours must fit at least one slot',
+  });
 
-export const setHoursSchema = z.object({ hours: z.array(operatingHoursSchema) });
+// Replaces the whole week. A weekday that is left out means the court is closed that day.
+export const setHoursSchema = z.object({
+  hours: z
+    .array(operatingHoursSchema)
+    .refine((list) => new Set(list.map((h) => h.weekday)).size === list.length, { message: 'List each weekday once' }),
+});
 
 export const priceRuleSchema = z
   .object({
@@ -43,4 +60,6 @@ export const createBlockSchema = z
   .refine((b) => b.startTime < b.endTime, { message: 'startTime must be before endTime' });
 
 export type CreateCourtInput = z.infer<typeof createCourtSchema>;
+export type UpdateCourtInput = z.infer<typeof updateCourtSchema>;
+export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;

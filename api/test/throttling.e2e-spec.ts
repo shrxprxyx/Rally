@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
+import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from '../src/db/migrate.js';
 import { createAuthUser } from './auth-fixtures.js';
 import { api, startApp } from './e2e-app.js';
 
@@ -7,18 +9,25 @@ import { api, startApp } from './e2e-app.js';
 process.env.BOOKING_RATE_LIMIT = '3';
 process.env.API_RATE_LIMIT = '5';
 
+const databaseUrl = process.env.DATABASE_URL!;
+const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 let app: INestApplication;
 let url: string;
 let users: Awaited<ReturnType<typeof createAuthUser>>[] = [];
 
 beforeAll(async () => {
+  await runMigrations(databaseUrl);
   users = await Promise.all([createAuthUser(), createAuthUser()]);
+  // Booking routes need a profile, so the requests below get past the role check and fail validation instead.
+  await sql`INSERT INTO profiles (id, role, name) VALUES (${users[0]!.id}, 'player', 'Throttle One'), (${users[1]!.id}, 'player', 'Throttle Two')`;
   ({ app, url } = await startApp());
 });
 
 afterAll(async () => {
   await app.close();
+  await sql`DELETE FROM profiles WHERE id IN (${users[0]!.id}, ${users[1]!.id})`;
   await Promise.all(users.map((u) => u.remove()));
+  await sql.end();
 });
 
 describe('rate limits', () => {
@@ -38,6 +47,6 @@ describe('rate limits', () => {
     const client = api(url, users[1]!.token);
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) statuses.push((await client.get('/me')).status);
-    expect(statuses).toEqual([404, 404, 404, 404, 404, 429]);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
   });
 });

@@ -6,7 +6,7 @@
 //   pnpm --filter api db:seed                              (once)
 //   k6 run -e SUPABASE_ANON_KEY=... -e SUPABASE_SERVICE_ROLE_KEY=... load-tests/booking-rush.js
 // Uses the seeded court. setup() creates a few real Supabase users (local only, and left behind), signs them in,
-// and gives them a profile through the API. The 500 virtual users then share those logins.
+// gives them a profile and some simulated wallet money through the API. The 500 virtual users then share those logins.
 import http from 'k6/http';
 import { sleep } from 'k6';
 import { Counter } from 'k6/metrics';
@@ -65,6 +65,9 @@ function createLogins() {
     if (created.status !== 200 || !token) throw new Error(`Could not create login ${i}: ${created.status} / ${login.status}`);
     const profile = http.patch(`${API_URL}/v1/me`, JSON.stringify({ role: 'player', name: `Rush ${i}` }), { headers: { ...json, authorization: `Bearer ${token}` } });
     if (profile.status !== 200) throw new Error(`Could not create profile ${i}: ${profile.status}`);
+    // The slot costs money (simulated), so every login needs enough in the wallet to be the winner.
+    const topUp = http.post(`${API_URL}/v1/me/wallet/top-up`, JSON.stringify({ amountPaise: 100_000 }), { headers: { ...json, authorization: `Bearer ${token}` } });
+    if (topUp.status !== 201) throw new Error(`Could not top up wallet ${i}: ${topUp.status}`);
     tokens.push(token);
   }
   return tokens;

@@ -138,6 +138,7 @@ Every number here lives in one file, `shared/src/constants/rules.ts`, so it can 
 | Player cancels 2 to 6 hours before | 50% refund |
 | Player cancels less than 2 hours before | No refund |
 | Owner rejects or cancels | 100% refund |
+| A 50% refund of an odd number of paise | Rounds down to a whole paisa. Exactly 6 hours and exactly 2 hours before both count as the 50% band |
 | Waitlisted slot opens up | Held for the next person for 10 minutes |
 
 ### 4.2 Game status

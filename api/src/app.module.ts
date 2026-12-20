@@ -9,12 +9,14 @@ import { DbModule } from './db/db.module.js';
 import { BookingsModule } from './modules/bookings/bookings.module.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { ProfilesModule } from './modules/profiles/profiles.module.js';
+import { WalletModule } from './modules/wallet/wallet.module.js';
 
 @Module({
   imports: [
     DbModule,
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: () => loadEnv().API_RATE_LIMIT }] }),
     ProfilesModule,
+    WalletModule,
     BookingsModule,
   ],
   controllers: [HealthController],

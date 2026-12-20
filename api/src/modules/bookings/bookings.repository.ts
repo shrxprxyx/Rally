@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../db/db.module.js';
-import { bookings, courts, courtSports, facilities, operatingHours } from '../../db/schema/index.js';
+import { bookings, courts, courtSports, facilities, operatingHours, priceRules, walletTransactions } from '../../db/schema/index.js';
+import { applyEntry, paymentKey, refundKey, type Tx } from '../wallet/ledger.js';
 import type { DayHours } from './slot-rules.js';
 
 type Sport = (typeof courtSports.$inferSelect)['sport'];
@@ -52,16 +53,74 @@ export class BookingsRepository {
     return row;
   }
 
+  // The price of the slot that starts at `minutes` past local midnight, or undefined when the owner set none.
+  async findPrice(courtId: string, sport: Sport, weekday: number, minutes: number): Promise<number | undefined> {
+    const at = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    const [row] = await this.db
+      .select({ pricePaise: priceRules.pricePaise })
+      .from(priceRules)
+      .where(and(eq(priceRules.courtId, courtId), eq(priceRules.sport, sport), eq(priceRules.weekday, weekday), lte(priceRules.startTime, at), gt(priceRules.endTime, at)))
+      .orderBy(desc(priceRules.startTime))
+      .limit(1);
+    return row?.pricePaise;
+  }
+
   // The `no_double_booking` constraint decides who wins. The lock only lines requests for one court up:
   // without it, two inserts for the same slot wait on each other while checking the constraint, and Postgres
   // breaks the deadlock after a second with an error (40P01). With it, the loser gets a clean 23P01 at once.
   // The lock is released when the transaction ends. Other courts are not affected.
-  insert(values: { courtId: string; profileId: string; sport: Sport; status: BookingStatus; startTime: Date; endTime: Date }) {
+  // The booking is inserted first and paid for second, in the same transaction. A request that loses the slot
+  // fails at the insert and never touches the wallet. A low balance rolls the booking back (InsufficientBalanceError).
+  insert(values: {
+    courtId: string;
+    profileId: string;
+    sport: Sport;
+    status: BookingStatus;
+    startTime: Date;
+    endTime: Date;
+    amountPaise: number;
+  }) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${values.courtId}::text, 0))`);
       const [row] = await tx.insert(bookings).values({ ...values, kind: 'booking' }).returning(bookingColumns);
+      if (values.amountPaise > 0) {
+        await applyEntry(tx, {
+          profileId: values.profileId,
+          type: 'payment',
+          amountPaise: values.amountPaise,
+          bookingId: row!.id,
+          idempotencyKey: paymentKey(row!.id),
+        });
+      }
       return row!;
     });
+  }
+
+  transaction<T>(run: (tx: Tx) => Promise<T>) {
+    return this.db.transaction(run);
+  }
+
+  // Locks the player's own booking row, so two cancels of one booking line up instead of both refunding.
+  async lockOwn(tx: Tx, id: string, profileId: string) {
+    const [row] = await tx
+      .select(bookingColumns)
+      .from(bookings)
+      .where(and(eq(bookings.id, id), eq(bookings.profileId, profileId), eq(bookings.kind, 'booking')))
+      .for('update');
+    return row;
+  }
+
+  async markCancelled(tx: Tx, id: string) {
+    const [row] = await tx.update(bookings).set({ status: 'cancelled' }).where(eq(bookings.id, id)).returning(bookingColumns);
+    return row!;
+  }
+
+  async findRefund(tx: Tx, bookingId: string): Promise<number> {
+    const [row] = await tx
+      .select({ amountPaise: walletTransactions.amountPaise })
+      .from(walletTransactions)
+      .where(eq(walletTransactions.idempotencyKey, refundKey(bookingId)));
+    return row?.amountPaise ?? 0;
   }
 
   // Players see their own bookings, not the maintenance blocks an owner creates.

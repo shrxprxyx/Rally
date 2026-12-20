@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { loadEnv } from '../config/env.js';
 import * as s from './schema/index.js';
+import { applyEntry } from '../modules/wallet/ledger.js';
 
 // Sample data for local work. Fixed IDs make it safe to run twice.
 // These profiles have no Supabase login. They own the sample courts. Real users sign up and create their own profile.
@@ -29,7 +30,8 @@ await db.transaction(async (tx) => {
     { id: PLAYER_ID, role: 'player', name: 'Seed Player' },
   ]).onConflictDoNothing();
 
-  await tx.insert(s.wallets).values({ profileId: PLAYER_ID, balancePaise: STARTING_BALANCE_PAISE }).onConflictDoNothing();
+  // Credited through the ledger, so the ledger adds up to the balance. The key makes a second run do nothing.
+  await applyEntry(tx, { profileId: PLAYER_ID, type: 'top_up', amountPaise: STARTING_BALANCE_PAISE, idempotencyKey: `seed-top-up:${PLAYER_ID}` });
 
   for (const f of facilities) {
     await tx.insert(s.facilities).values({

@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { CreateBookingInput, Pagination } from '@rally/shared';
+import { priceForSlot } from '../courts/pricing.service.js';
 import { InsufficientBalanceError, applyEntry, refundKey } from '../wallet/ledger.js';
 import { BookingsRepository } from './bookings.repository.js';
 import { refundAmount } from './refund-policy.js';
@@ -36,7 +37,7 @@ export class BookingsService {
     const problem = checkSlot(startTime, endTime, hours, new Date());
     if (problem) throw new UnprocessableEntityException({ message: 'That slot cannot be booked', code: problem });
 
-    const amountPaise = await this.repo.findPrice(input.courtId, input.sport, weekday, minutes);
+    const amountPaise = priceForSlot(await this.repo.findPriceRules(input.courtId, input.sport, weekday), { sport: input.sport, weekday, startMinutes: minutes });
     if (amountPaise === undefined) {
       throw new UnprocessableEntityException({ message: 'This court has no price for that slot', code: 'PRICE_NOT_SET' });
     }

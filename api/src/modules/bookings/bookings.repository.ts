@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../db/db.module.js';
 import { bookings, courts, courtSports, facilities, operatingHours, priceRules, walletTransactions } from '../../db/schema/index.js';
 import { applyEntry, paymentKey, refundKey, type Tx } from '../wallet/ledger.js';
@@ -53,16 +53,12 @@ export class BookingsRepository {
     return row;
   }
 
-  // The price of the slot that starts at `minutes` past local midnight, or undefined when the owner set none.
-  async findPrice(courtId: string, sport: Sport, weekday: number, minutes: number): Promise<number | undefined> {
-    const at = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-    const [row] = await this.db
-      .select({ pricePaise: priceRules.pricePaise })
+  // The court's price rules for one sport and weekday. The service picks the price with priceForSlot().
+  findPriceRules(courtId: string, sport: Sport, weekday: number) {
+    return this.db
+      .select({ sport: priceRules.sport, weekday: priceRules.weekday, startTime: priceRules.startTime, endTime: priceRules.endTime, pricePaise: priceRules.pricePaise })
       .from(priceRules)
-      .where(and(eq(priceRules.courtId, courtId), eq(priceRules.sport, sport), eq(priceRules.weekday, weekday), lte(priceRules.startTime, at), gt(priceRules.endTime, at)))
-      .orderBy(desc(priceRules.startTime))
-      .limit(1);
-    return row?.pricePaise;
+      .where(and(eq(priceRules.courtId, courtId), eq(priceRules.sport, sport), eq(priceRules.weekday, weekday)));
   }
 
   // The `no_double_booking` constraint decides who wins. The lock only lines requests for one court up:

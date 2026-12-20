@@ -30,6 +30,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
+  await sql`DELETE FROM price_rules WHERE court_id = ${courtId}`;
   await sql`DELETE FROM court_sports WHERE court_id = ${courtId}`;
   await sql`DELETE FROM operating_hours WHERE court_id = ${courtId}`;
   await sql`DELETE FROM courts WHERE id = ${courtId}`;
@@ -63,6 +64,8 @@ describe('courts', () => {
   const hours = { hours: [{ weekday: 1, opensAt: '06:00', closesAt: '22:00', slotMinutes: 60 }] };
   const courtName = async () => (await sql`SELECT name FROM courts WHERE id = ${courtId}`)[0]!.name as string;
   const courtCount = async () => (await sql`SELECT count(*)::int AS n FROM courts WHERE facility_id = ${facilityId}`)[0]!.n as number;
+  const priceRows = async () => (await sql`SELECT count(*)::int AS n FROM price_rules WHERE court_id = ${courtId}`)[0]!.n as number;
+  const price = { prices: [{ sport: 'badminton', weekday: 1, startTime: '06:00', endTime: '22:00', pricePaise: 30_000 }] };
   const hourRows = async () => (await sql`SELECT count(*)::int AS n FROM operating_hours WHERE court_id = ${courtId}`)[0]!.n as number;
 
   it('lets the owner manage their own court', async () => {
@@ -70,6 +73,8 @@ describe('courts', () => {
     expect((await as.patch(`/owner/courts/${courtId}`, { name: 'Ana Court 2' })).status).toBe(200);
     expect((await as.put(`/owner/courts/${courtId}/hours`, hours)).status).toBe(200);
     expect(await hourRows()).toBe(1);
+    expect((await as.put(`/owner/courts/${courtId}/prices`, price)).status).toBe(200);
+    expect(await priceRows()).toBe(1);
   });
 
   it('returns 403 to another owner on every court route, and changes nothing', async () => {
@@ -79,15 +84,18 @@ describe('courts', () => {
     expect((await as.get(`/owner/facilities/${facilityId}/courts`)).status).toBe(403);
     expect((await as.patch(`/owner/courts/${courtId}`, { name: 'Ben was here' })).status).toBe(403);
     expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
+    expect((await as.put(`/owner/courts/${courtId}/prices`, { prices: [] })).status).toBe(403);
 
     expect(await courtCount()).toBe(before);
     expect(await courtName()).toBe('Ana Court 2');
     expect(await hourRows()).toBe(1);
+    expect(await priceRows()).toBe(1);
   });
 
   it('returns 404 for a court that does not exist', async () => {
     expect((await api(url, ana.token).patch(`/owner/courts/${randomUUID()}`, { name: 'x' })).status).toBe(404);
     expect((await api(url, ana.token).put(`/owner/courts/${randomUUID()}/hours`, hours)).status).toBe(404);
+    expect((await api(url, ana.token).put(`/owner/courts/${randomUUID()}/prices`, price)).status).toBe(404);
   });
 });
 
@@ -106,6 +114,7 @@ describe('players', () => {
     expect((await as.get(`/owner/facilities/${facilityId}/courts`)).status).toBe(403);
     expect((await as.patch(`/owner/courts/${courtId}`, { name: 'x' })).status).toBe(403);
     expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
+    expect((await as.put(`/owner/courts/${courtId}/prices`, { prices: [] })).status).toBe(403);
   });
 
   it('and anyone without a login gets 401', async () => {

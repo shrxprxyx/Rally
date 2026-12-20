@@ -43,17 +43,36 @@ export const setHoursSchema = z.object({
     .refine((list) => new Set(list.map((h) => h.weekday)).size === list.length, { message: 'List each weekday once' }),
 });
 
+// Up to ₹1,00,000 for one slot. Keeps a typo from becoming a price nobody can pay.
+const MAX_PRICE_PAISE = 10_000_000;
+
 export const priceRuleSchema = z
   .object({
     sport: sportSchema,
     weekday: weekdaySchema,
     startTime: timeOfDaySchema,
     endTime: timeOfDaySchema,
-    pricePaise: paiseSchema,
+    pricePaise: paiseSchema.max(MAX_PRICE_PAISE),
   })
   .refine((p) => p.startTime < p.endTime, { message: 'startTime must be before endTime' });
 
-export const setPricesSchema = z.object({ prices: z.array(priceRuleSchema) });
+// A time range runs from startTime up to, but not including, endTime. So 06:00-12:00 and 12:00-22:00 do not overlap.
+function hasOverlap(rules: { sport: string; weekday: number; startTime: string; endTime: string }[]) {
+  const byDay = new Map<string, typeof rules>();
+  for (const r of rules) byDay.set(`${r.sport}:${r.weekday}`, [...(byDay.get(`${r.sport}:${r.weekday}`) ?? []), r]);
+  return [...byDay.values()].some((day) => {
+    const sorted = [...day].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    return sorted.some((rule, i) => i > 0 && rule.startTime < sorted[i - 1]!.endTime);
+  });
+}
+
+// Replaces all of the court's prices. A slot with no price cannot be booked.
+export const setPricesSchema = z.object({
+  prices: z
+    .array(priceRuleSchema)
+    .max(500)
+    .refine((list) => !hasOverlap(list), { message: 'Price ranges for the same sport and weekday must not overlap' }),
+});
 
 export const createBlockSchema = z
   .object({ startTime: utcDateTimeSchema, endTime: utcDateTimeSchema })
@@ -63,3 +82,4 @@ export type CreateCourtInput = z.infer<typeof createCourtSchema>;
 export type UpdateCourtInput = z.infer<typeof updateCourtSchema>;
 export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;
+export type SetPricesInput = z.infer<typeof setPricesSchema>;

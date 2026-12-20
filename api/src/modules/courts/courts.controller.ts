@@ -4,6 +4,8 @@ import {
   type CreateCourtInput,
   setHoursSchema,
   type SetHoursInput,
+  setPricesSchema,
+  type SetPricesInput,
   updateCourtSchema,
   type UpdateCourtInput,
 } from '@rally/shared';
@@ -39,6 +41,12 @@ export class CourtsController {
   @OwnsResource('court')
   update(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(updateCourtSchema)) body: UpdateCourtInput) {
     return this.courts.update(id, body);
+  }
+
+  @Put('courts/:id/prices')
+  @OwnsResource('court')
+  setPrices(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(setPricesSchema)) body: SetPricesInput) {
+    return this.courts.setPrices(id, body);
   }
 
   @Put('courts/:id/hours')

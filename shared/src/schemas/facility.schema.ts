@@ -10,7 +10,12 @@ export const createFacilitySchema = z.object({
   location: z.object({ lat: latitudeSchema, lng: longitudeSchema }),
 });
 
-export const updateFacilitySchema = createFacilitySchema.partial();
+// Unknown fields are rejected, so a client cannot send `verificationStatus` and hope it is applied.
+export const updateFacilitySchema = createFacilitySchema
+  .partial()
+  .strict()
+  .refine((f) => Object.keys(f).length > 0, { message: 'Send at least one field to change' });
 
 export type VerificationStatus = z.infer<typeof verificationStatusSchema>;
 export type CreateFacilityInput = z.infer<typeof createFacilitySchema>;
+export type UpdateFacilityInput = z.infer<typeof updateFacilitySchema>;

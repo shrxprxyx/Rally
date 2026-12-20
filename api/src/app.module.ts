@@ -7,6 +7,7 @@ import { UserThrottlerGuard } from './common/guards/user-throttler.guard.js';
 import { loadEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { BookingsModule } from './modules/bookings/bookings.module.js';
+import { FacilitiesModule } from './modules/facilities/facilities.module.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { ProfilesModule } from './modules/profiles/profiles.module.js';
 import { WalletModule } from './modules/wallet/wallet.module.js';
@@ -17,6 +18,7 @@ import { WalletModule } from './modules/wallet/wallet.module.js';
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: () => loadEnv().API_RATE_LIMIT }] }),
     ProfilesModule,
     WalletModule,
+    FacilitiesModule,
     BookingsModule,
   ],
   controllers: [HealthController],

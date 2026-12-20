@@ -49,6 +49,7 @@ afterAll(async () => {
 const mine = () => api(url, owner.token);
 const playing = () => api(url, player.token);
 const block = (range: { startTime: string; endTime: string }) => mine().post(`/owner/courts/${courtId}/blocks`, range);
+const remove = (blockId: string) => fetch(`${url}/v1/owner/courts/${courtId}/blocks/${blockId}`, { method: 'DELETE', headers: { authorization: `Bearer ${owner.token}` } });
 const book = (range: { startTime: string; endTime: string }) => playing().post('/bookings', { courtId, sport: 'badminton', ...range });
 // `hour:minute` on a day of January 2031, Asia/Kolkata.
 const at = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2031, 0, day, hour, minute) - 330 * 60_000).toISOString();
@@ -134,6 +135,69 @@ describe('a block that clashes', () => {
     await block({ startTime: at(15, 10), endTime: at(15, 12) });
     expect((await block({ startTime: at(15, 11), endTime: at(15, 13) })).status).toBe(409);
     expect((await block({ startTime: at(15, 12), endTime: at(15, 13) })).status).toBe(201);
+  });
+});
+
+describe('GET /v1/owner/courts/:id/blocks', () => {
+  it('lists blocks that have not ended, soonest first, and nothing else', async () => {
+    const later = await (await block({ startTime: at(23, 10), endTime: at(23, 11) })).json();
+    const sooner = await (await block({ startTime: at(23, 8), endTime: at(23, 9) })).json();
+    await book(slot(23, 14));
+    await sql`INSERT INTO bookings (court_id, profile_id, kind, status, start_time, end_time) VALUES (${courtId}, ${owner.id}, 'maintenance', 'confirmed', '2020-01-01T04:30:00Z', '2020-01-01T05:30:00Z')`;
+
+    const list = await (await mine().get(`/owner/courts/${courtId}/blocks?limit=100`)).json();
+    const ids = list.items.map((b: { id: string }) => b.id);
+    expect(ids.indexOf(sooner.id)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(sooner.id)).toBeLessThan(ids.indexOf(later.id));
+    const starts = list.items.map((b: { startTime: string }) => b.startTime);
+    expect(starts).toEqual([...starts].sort());
+    expect(starts.every((s: string) => new Date(s) > new Date('2025-01-01'))).toBe(true);
+    expect(list.items.length).toBe(await rows('maintenance') - 1); // every block except the one in the past
+  });
+
+  it('paginates', async () => {
+    const page = await (await mine().get(`/owner/courts/${courtId}/blocks?limit=2&offset=1`)).json();
+    expect(page).toMatchObject({ limit: 2, offset: 1 });
+    expect(page.items).toHaveLength(2);
+    expect((await mine().get(`/owner/courts/${courtId}/blocks?limit=0`)).status).toBe(400);
+  });
+});
+
+describe('DELETE /v1/owner/courts/:id/blocks/:blockId', () => {
+  it('removes the block and frees the time for players', async () => {
+    const created = await (await block({ startTime: at(24, 10), endTime: at(24, 11) })).json();
+    expect((await book(slot(24, 10))).status).toBe(409);
+
+    const res = await remove(created.id);
+    expect(res.status).toBe(204);
+    expect((await sql`SELECT 1 FROM bookings WHERE id = ${created.id}`).length).toBe(0);
+    expect((await book(slot(24, 10))).status).toBe(201);
+  });
+
+  it('returns 404 the second time', async () => {
+    const created = await (await block({ startTime: at(25, 10), endTime: at(25, 11) })).json();
+    expect((await remove(created.id)).status).toBe(204);
+    expect((await remove(created.id)).status).toBe(404);
+  });
+
+  it('never deletes a player’s booking', async () => {
+    const booked = await (await book(slot(26, 10))).json();
+    expect((await remove(booked.id)).status).toBe(404);
+    expect((await sql`SELECT status FROM bookings WHERE id = ${booked.id}`)[0]!.status).toBe('confirmed');
+  });
+
+  it('never deletes a block of another court, even the owner’s own', async () => {
+    const other = await (await mine().post(`/owner/facilities/${facilityId}/courts`, { name: 'Other', sports: ['badminton'] })).json();
+    const created = await (await block({ startTime: at(27, 10), endTime: at(27, 11) })).json();
+    const res = await fetch(`${url}/v1/owner/courts/${other.id}/blocks/${created.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${owner.token}` } });
+    expect(res.status).toBe(404);
+    expect((await sql`SELECT 1 FROM bookings WHERE id = ${created.id}`).length).toBe(1);
+    await sql`DELETE FROM court_sports WHERE court_id = ${other.id}`;
+    await sql`DELETE FROM courts WHERE id = ${other.id}`;
+  });
+
+  it('returns 400 for a malformed id', async () => {
+    expect((await remove('not-a-uuid')).status).toBe(400);
   });
 });
 

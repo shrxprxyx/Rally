@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   createBlockSchema,
   type CreateBlockInput,
   createCourtSchema,
   type CreateCourtInput,
+  type Pagination,
+  paginationSchema,
   setHoursSchema,
   type SetHoursInput,
   setPricesSchema,
@@ -61,6 +63,19 @@ export class CourtsController {
     @Body(new ZodValidationPipe(createBlockSchema)) body: CreateBlockInput,
   ) {
     return this.courts.createBlock(id, user.id, body);
+  }
+
+  @Get('courts/:id/blocks')
+  @OwnsResource('court')
+  listBlocks(@Param('id', idParam()) id: string, @Query(new ZodValidationPipe(paginationSchema)) page: Pagination) {
+    return this.courts.listBlocks(id, page);
+  }
+
+  @Delete('courts/:id/blocks/:blockId')
+  @OwnsResource('court')
+  @HttpCode(204)
+  deleteBlock(@Param('id', idParam()) id: string, @Param('blockId', idParam()) blockId: string) {
+    return this.courts.deleteBlock(id, blockId);
   }
 
   @Put('courts/:id/hours')

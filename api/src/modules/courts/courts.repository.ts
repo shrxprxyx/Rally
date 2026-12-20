@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { bookings, courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
@@ -75,6 +75,26 @@ export class CourtsRepository {
         .returning({ id: bookings.id, courtId: bookings.courtId, startTime: bookings.startTime, endTime: bookings.endTime });
       return row!;
     });
+  }
+
+  // Blocks that have not ended yet, soonest first. Past blocks no longer matter to anyone.
+  listBlocks(courtId: string, now: Date, limit: number, offset: number) {
+    return this.db
+      .select({ id: bookings.id, courtId: bookings.courtId, startTime: bookings.startTime, endTime: bookings.endTime })
+      .from(bookings)
+      .where(and(eq(bookings.courtId, courtId), eq(bookings.kind, 'maintenance'), gt(bookings.endTime, now)))
+      .orderBy(asc(bookings.startTime), asc(bookings.id))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  // Only a maintenance block of this court can be deleted, never a player's booking. Returns false if there was none.
+  async deleteBlock(courtId: string, blockId: string): Promise<boolean> {
+    const deleted = await this.db
+      .delete(bookings)
+      .where(and(eq(bookings.id, blockId), eq(bookings.courtId, courtId), eq(bookings.kind, 'maintenance')))
+      .returning({ id: bookings.id });
+    return deleted.length > 0;
   }
 
   async findOne(id: string) {

@@ -41,7 +41,11 @@ afterAll(async () => {
   await sql.end();
 });
 
+let blockId: string; // Ana's, created in the first court test
+const del = (token: string, court: string, id: string) =>
+  fetch(`${url}/v1/owner/courts/${court}/blocks/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
 const block = { startTime: '2031-02-03T04:30:00.000Z', endTime: '2031-02-03T05:30:00.000Z' };
+const blockRows = async () => (await sql`SELECT count(*)::int AS n FROM bookings WHERE court_id = ${courtId}`)[0]!.n as number;
 const facilityName = async () => (await sql`SELECT name FROM facilities WHERE id = ${facilityId}`)[0]!.name as string;
 
 describe('facilities', () => {
@@ -63,7 +67,6 @@ describe('facilities', () => {
 });
 
 describe('courts', () => {
-  const blockRows = async () => (await sql`SELECT count(*)::int AS n FROM bookings WHERE court_id = ${courtId}`)[0]!.n as number;
   const hours = { hours: [{ weekday: 1, opensAt: '06:00', closesAt: '22:00', slotMinutes: 60 }] };
   const courtName = async () => (await sql`SELECT name FROM courts WHERE id = ${courtId}`)[0]!.name as string;
   const courtCount = async () => (await sql`SELECT count(*)::int AS n FROM courts WHERE facility_id = ${facilityId}`)[0]!.n as number;
@@ -78,8 +81,11 @@ describe('courts', () => {
     expect(await hourRows()).toBe(1);
     expect((await as.put(`/owner/courts/${courtId}/prices`, price)).status).toBe(200);
     expect(await priceRows()).toBe(1);
-    expect((await as.post(`/owner/courts/${courtId}/blocks`, block)).status).toBe(201);
+    const created = await as.post(`/owner/courts/${courtId}/blocks`, block);
+    expect(created.status).toBe(201);
+    blockId = (await created.json()).id;
     expect(await blockRows()).toBe(1);
+    expect((await as.get(`/owner/courts/${courtId}/blocks`)).status).toBe(200);
   });
 
   it('returns 403 to another owner on every court route, and changes nothing', async () => {
@@ -91,6 +97,8 @@ describe('courts', () => {
     expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
     expect((await as.put(`/owner/courts/${courtId}/prices`, { prices: [] })).status).toBe(403);
     expect((await as.post(`/owner/courts/${courtId}/blocks`, { ...block, startTime: '2031-02-04T04:30:00.000Z', endTime: '2031-02-04T05:30:00.000Z' })).status).toBe(403);
+    expect((await as.get(`/owner/courts/${courtId}/blocks`)).status).toBe(403);
+    expect((await del(ben.token, courtId, blockId)).status).toBe(403);
 
     expect(await courtCount()).toBe(before);
     expect(await courtName()).toBe('Ana Court 2');
@@ -104,6 +112,8 @@ describe('courts', () => {
     expect((await api(url, ana.token).put(`/owner/courts/${randomUUID()}/hours`, hours)).status).toBe(404);
     expect((await api(url, ana.token).put(`/owner/courts/${randomUUID()}/prices`, price)).status).toBe(404);
     expect((await api(url, ana.token).post(`/owner/courts/${randomUUID()}/blocks`, block)).status).toBe(404);
+    expect((await api(url, ana.token).get(`/owner/courts/${randomUUID()}/blocks`)).status).toBe(404);
+    expect((await del(ana.token, randomUUID(), blockId)).status).toBe(404);
   });
 });
 
@@ -124,6 +134,9 @@ describe('players', () => {
     expect((await as.put(`/owner/courts/${courtId}/hours`, { hours: [] })).status).toBe(403);
     expect((await as.put(`/owner/courts/${courtId}/prices`, { prices: [] })).status).toBe(403);
     expect((await as.post(`/owner/courts/${courtId}/blocks`, block)).status).toBe(403);
+    expect((await as.get(`/owner/courts/${courtId}/blocks`)).status).toBe(403);
+    expect((await del(player.token, courtId, blockId)).status).toBe(403);
+    expect(await blockRows()).toBe(1);
   });
 
   it('and anyone without a login gets 401', async () => {

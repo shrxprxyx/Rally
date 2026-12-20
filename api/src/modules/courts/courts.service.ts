@@ -1,5 +1,5 @@
-import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import type { CreateBlockInput, CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import type { CreateBlockInput, CreateCourtInput, Pagination, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
 import { EXCLUSION_VIOLATION, pgErrorCode } from '../../db/pg-errors.js';
 import { CourtsRepository } from './courts.repository.js';
 
@@ -51,6 +51,16 @@ export class CourtsService {
       }
       throw error;
     }
+  }
+
+  async listBlocks(courtId: string, { limit, offset }: Pagination) {
+    const items = await this.repo.listBlocks(courtId, new Date(), limit, offset);
+    return { items, limit, offset };
+  }
+
+  // Takes the block away, which frees the time for players again.
+  async deleteBlock(courtId: string, blockId: string) {
+    if (!(await this.repo.deleteBlock(courtId, blockId))) throw new NotFoundException('Block not found');
   }
 
   async list(facilityId: string) {

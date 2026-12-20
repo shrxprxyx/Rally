@@ -83,3 +83,4 @@ export type UpdateCourtInput = z.infer<typeof updateCourtSchema>;
 export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;
 export type SetPricesInput = z.infer<typeof setPricesSchema>;
+export type CreateBlockInput = z.infer<typeof createBlockSchema>;

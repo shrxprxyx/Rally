@@ -1,5 +1,6 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import type { CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
+import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import type { CreateBlockInput, CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
+import { EXCLUSION_VIOLATION, pgErrorCode } from '../../db/pg-errors.js';
 import { CourtsRepository } from './courts.repository.js';
 
 // Owners can set up courts while the facility is still `pending`. Players only see them once it is verified (SRS 8.3).
@@ -32,6 +33,24 @@ export class CourtsService {
     }
     await this.repo.setPrices(id, prices);
     return this.repo.findOne(id);
+  }
+
+  // Blocks time for maintenance (OWN-6). It never cancels anyone: if a booking, a request waiting for approval
+  // or another block is already in that time, the whole request fails with 409 and the owner decides what to do.
+  async createBlock(courtId: string, ownerId: string, input: CreateBlockInput) {
+    const startTime = new Date(input.startTime);
+    const endTime = new Date(input.endTime);
+    if (endTime <= new Date()) {
+      throw new UnprocessableEntityException({ message: 'That time is already over', code: 'BLOCK_IN_PAST' });
+    }
+    try {
+      return await this.repo.insertBlock(courtId, ownerId, startTime, endTime);
+    } catch (error) {
+      if (pgErrorCode(error) === EXCLUSION_VIOLATION) {
+        throw new ConflictException({ message: 'That time overlaps a booking or another block', code: 'TIME_TAKEN' });
+      }
+      throw error;
+    }
   }
 
   async list(facilityId: string) {

@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import {
+  createBlockSchema,
+  type CreateBlockInput,
   createCourtSchema,
   type CreateCourtInput,
   setHoursSchema,
@@ -10,8 +12,10 @@ import {
   type UpdateCourtInput,
 } from '@rally/shared';
 import { z } from 'zod';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { OwnsResource } from '../../common/decorators/owned-resource.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../../common/guards/auth.guard.js';
 import { CourtOwnerGuard } from '../../common/guards/court-owner.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { CourtsService } from './courts.service.js';
@@ -47,6 +51,16 @@ export class CourtsController {
   @OwnsResource('court')
   setPrices(@Param('id', idParam()) id: string, @Body(new ZodValidationPipe(setPricesSchema)) body: SetPricesInput) {
     return this.courts.setPrices(id, body);
+  }
+
+  @Post('courts/:id/blocks')
+  @OwnsResource('court')
+  createBlock(
+    @CurrentUser() user: AuthUser,
+    @Param('id', idParam()) id: string,
+    @Body(new ZodValidationPipe(createBlockSchema)) body: CreateBlockInput,
+  ) {
+    return this.courts.createBlock(id, user.id, body);
   }
 
   @Put('courts/:id/hours')

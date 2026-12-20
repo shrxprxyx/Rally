@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
 import { asc, eq, inArray } from 'drizzle-orm';
+import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
-import { courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
+import { bookings, courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
 
 type Sport = (typeof courtSports.$inferSelect)['sport'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -60,6 +61,19 @@ export class CourtsRepository {
     return this.db.transaction(async (tx) => {
       await tx.delete(priceRules).where(eq(priceRules.courtId, courtId));
       if (prices.length > 0) await tx.insert(priceRules).values(prices.map((p) => ({ courtId, ...p })));
+    });
+  }
+
+  // A maintenance block is a row in `bookings`, so the same `no_double_booking` constraint stops it overlapping
+  // a booking or another block. It is a plain insert: a clash fails with 23P01 and nothing else changes.
+  async insertBlock(courtId: string, ownerId: string, startTime: Date, endTime: Date) {
+    return this.db.transaction(async (tx) => {
+      await lockCourt(tx, courtId);
+      const [row] = await tx
+        .insert(bookings)
+        .values({ courtId, profileId: ownerId, kind: 'maintenance', status: 'confirmed', startTime, endTime })
+        .returning({ id: bookings.id, courtId: bookings.courtId, startTime: bookings.startTime, endTime: bookings.endTime });
+      return row!;
     });
   }
 

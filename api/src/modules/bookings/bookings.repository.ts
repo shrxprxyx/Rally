@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { bookings, courts, courtSports, facilities, operatingHours, priceRules, walletTransactions } from '../../db/schema/index.js';
 import { applyEntry, paymentKey, refundKey, type Tx } from '../wallet/ledger.js';
@@ -61,10 +62,7 @@ export class BookingsRepository {
       .where(and(eq(priceRules.courtId, courtId), eq(priceRules.sport, sport), eq(priceRules.weekday, weekday)));
   }
 
-  // The `no_double_booking` constraint decides who wins. The lock only lines requests for one court up:
-  // without it, two inserts for the same slot wait on each other while checking the constraint, and Postgres
-  // breaks the deadlock after a second with an error (40P01). With it, the loser gets a clean 23P01 at once.
-  // The lock is released when the transaction ends. Other courts are not affected.
+  // The `no_double_booking` constraint decides who wins, after lockCourt() lines requests for the court up.
   // The booking is inserted first and paid for second, in the same transaction. A request that loses the slot
   // fails at the insert and never touches the wallet. A low balance rolls the booking back (InsufficientBalanceError).
   insert(values: {
@@ -77,7 +75,7 @@ export class BookingsRepository {
     amountPaise: number;
   }) {
     return this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${values.courtId}::text, 0))`);
+      await lockCourt(tx, values.courtId);
       const [row] = await tx.insert(bookings).values({ ...values, kind: 'booking' }).returning(bookingColumns);
       if (values.amountPaise > 0) {
         await applyEntry(tx, {

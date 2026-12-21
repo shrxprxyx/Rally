@@ -40,7 +40,20 @@ jobs:
           version: 3.7.0
       - name: Start Supabase
         run: |
-          supabase start
+          # `supabase start` can fail for reasons outside this project. The image registry rate-limits pulls ("Rate exceeded"),
+          # and the runner can give one of Supabase's fixed ports (54321-54329) to a short-lived outgoing connection while
+          # dozens of images download, so a container then fails with "address already in use". Try up to three times:
+          # images that were already pulled are reused, so a retry is quick. A real configuration error fails all three.
+          for attempt in 1 2 3; do
+            if supabase start; then break; fi
+            if [ "$attempt" = 3 ]; then
+              echo "supabase start failed 3 times" >&2
+              exit 1
+            fi
+            echo "supabase start failed (attempt $attempt of 3). Cleaning up and trying again." >&2
+            supabase stop --no-backup || true
+            sleep 10
+          done
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           # Fail here, with the names that were printed (never the values), instead of failing later in the tests.
           get() {

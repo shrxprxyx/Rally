@@ -180,17 +180,32 @@ describe('GET /v1/courts', () => {
   });
 
   it('orders through the spatial index', async () => {
-    // With few rows the planner chooses by cost, not by what the indexes can do, so the plan depends on table size.
-    // Switching off table scans and full sorts makes it show whether the spatial index can serve the order: it scans
-    // the index nearest-first ("Order By") and only sorts ties by court id (an incremental sort).
-    const plan = await sql.begin(async (tx) => {
-      await tx`SET LOCAL enable_seqscan = off`;
-      await tx`SET LOCAL enable_sort = off`;
-      const rows = await tx`EXPLAIN SELECT c.id FROM courts c JOIN facilities f ON f.id = c.facility_id
-        WHERE f.verification_status = 'verified'
-        ORDER BY f.location <-> ST_SetSRID(ST_MakePoint(${LNG}, ${LAT}), 4326)::geography, c.id LIMIT 20`;
-      return rows.map((r) => r['QUERY PLAN']).join('\n');
-    });
-    expect(plan).toMatch(/Index Scan using facilities_location_gist on facilities[\s\S]*Order By:/);
+    // The planner chooses by cost, so on a handful of rows it may legitimately skip any index. Check the case that matters:
+    // a realistic number of facilities with real statistics, and no planner settings changed. Everything is rolled back.
+    const rollback = new Error('rollback');
+    const found: { plan: string; env: string } = { plan: '', env: '' };
+    await sql
+      .begin(async (tx) => {
+        await tx`INSERT INTO facilities (owner_id, name, address, location, verification_status)
+                 SELECT ${f.ownerId}, 'Bulk ' || n, 'Bulk', ST_SetSRID(ST_MakePoint(-170 + (n % 300) * 0.5, -80 + (n % 160)), 4326)::geography, 'verified'
+                   FROM generate_series(1, 5000) AS n`;
+        await tx`INSERT INTO courts (facility_id, name) SELECT id, 'Bulk court' FROM facilities WHERE name LIKE 'Bulk %'`;
+        await tx`ANALYZE facilities`;
+        await tx`ANALYZE courts`;
+        const rows = await tx`EXPLAIN SELECT c.id FROM courts c JOIN facilities f ON f.id = c.facility_id
+          WHERE f.verification_status = 'verified'
+          ORDER BY f.location <-> ST_SetSRID(ST_MakePoint(${LNG}, ${LAT}), 4326)::geography, c.id LIMIT 20`;
+        found.plan = rows.map((r) => r['QUERY PLAN']).join('\n');
+        const [info] = await tx`SELECT version() AS pg, postgis_full_version() AS gis,
+          (SELECT string_agg(indexdef || ' valid=' || i.indisvalid, '; ') FROM pg_indexes x JOIN pg_class c ON c.relname = x.indexname JOIN pg_index i ON i.indexrelid = c.oid
+            WHERE x.tablename = 'facilities' AND x.indexname = 'facilities_location_gist') AS idx`;
+        found.env = JSON.stringify(info);
+        throw rollback;
+      })
+      .catch((error) => {
+        if (error !== rollback) throw error;
+      });
+    // The index scans nearest-first ("Order By"); only ties are sorted by court id afterwards.
+    expect(found.plan, `${found.plan}\n${found.env}`).toMatch(/Index Scan using facilities_location_gist on facilities[\s\S]*Order By:/);
   });
 });

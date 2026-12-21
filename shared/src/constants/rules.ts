@@ -38,6 +38,10 @@ export const RULES = {
     // Simulated money (BKG-5). Caps one "add money" request.
     maxTopUpPaise: 1_000_000,
   },
+  analytics: {
+    // The longest date range one analytics request may cover.
+    maxRangeDays: 366,
+  },
   pagination: {
     defaultLimit: 20,
   },

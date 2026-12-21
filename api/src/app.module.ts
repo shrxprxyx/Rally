@@ -6,6 +6,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard.js';
 import { loadEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { BookingsModule } from './modules/bookings/bookings.module.js';
 import { CourtsModule } from './modules/courts/courts.module.js';
 import { FacilitiesModule } from './modules/facilities/facilities.module.js';
@@ -24,6 +25,7 @@ import { WalletModule } from './modules/wallet/wallet.module.js';
     CourtsModule,
     BookingsModule,
     JobsModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController],
   // Order matters: log in first, so the rate limit can count per user, then check the role.

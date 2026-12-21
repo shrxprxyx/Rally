@@ -21,8 +21,10 @@ export const createCourtSchema = z.object({
     .refine((list) => new Set(list).size === list.length, { message: 'List each sport once' }),
 });
 
-// Unknown fields are rejected. Approval is switched on in its own part, not here.
+// Unknown fields are rejected. Approval mode (OWN-8) can be switched on or off here, but not set when a court is created.
+// Switching it never changes bookings that already exist.
 export const updateCourtSchema = createCourtSchema
+  .extend({ requiresApproval: z.boolean() })
   .partial()
   .strict()
   .refine((c) => Object.keys(c).length > 0, { message: 'Send at least one field to change' });

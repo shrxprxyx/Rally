@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type SQL, and, desc, eq, gte, lt } from 'drizzle-orm';
 import { DB, type Database } from '../../db/db.module.js';
-import { bookings, courts, facilities, profiles } from '../../db/schema/index.js';
+import { bookings, courts, facilities, profiles, walletTransactions } from '../../db/schema/index.js';
+import { refundKey, type Tx } from '../wallet/ledger.js';
 
 type Status = (typeof bookings.$inferSelect)['status'];
 
@@ -40,5 +41,41 @@ export class OwnerBookingsRepository {
       .orderBy(desc(bookings.startTime), desc(bookings.id))
       .limit(f.limit)
       .offset(f.offset);
+  }
+
+  transaction<T>(run: (tx: Tx) => Promise<T>) {
+    return this.db.transaction(run);
+  }
+
+  // Locks the booking row, so an approve, a reject and a player's cancel of the same booking line up one after another.
+  // The route has already checked the owner owns it (CourtOwnerGuard).
+  async lock(tx: Tx, id: string) {
+    const [row] = await tx
+      .select({
+        id: bookings.id,
+        courtId: bookings.courtId,
+        profileId: bookings.profileId,
+        sport: bookings.sport,
+        status: bookings.status,
+        startTime: bookings.startTime,
+        endTime: bookings.endTime,
+        amountPaise: bookings.amountPaise,
+      })
+      .from(bookings)
+      .where(and(eq(bookings.id, id), eq(bookings.kind, 'booking')))
+      .for('update');
+    return row;
+  }
+
+  async confirm(tx: Tx, id: string) {
+    await tx.update(bookings).set({ status: 'confirmed' }).where(eq(bookings.id, id));
+  }
+
+  async findRefund(tx: Tx, bookingId: string): Promise<number> {
+    const [row] = await tx
+      .select({ amountPaise: walletTransactions.amountPaise })
+      .from(walletTransactions)
+      .where(eq(walletTransactions.idempotencyKey, refundKey(bookingId)));
+    return row?.amountPaise ?? 0;
   }
 }

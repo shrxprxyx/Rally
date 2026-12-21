@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import type { OwnerBookingsQuery } from '@rally/shared';
+import { closeWithFullRefund } from './full-refund.js';
 import { OwnerBookingsRepository } from './owner-bookings.repository.js';
 import { localMidnight } from './slot-rules.js';
 
@@ -17,5 +18,43 @@ export class OwnerBookingsService {
     const rows = await this.repo.list({ ownerId, courtId, status, from, to, limit, offset });
     const items = rows.map(({ playerName, ...booking }) => ({ ...booking, player: { name: playerName } }));
     return { items, limit, offset };
+  }
+
+  // OWN-8. Only a request that is still waiting can be approved. A booking that expired, was rejected or was cancelled cannot.
+  approve(id: string) {
+    return this.repo.transaction(async (tx) => {
+      const booking = await this.lockOrFail(tx, id);
+      if (booking.status !== 'pending') throw this.notPending(booking.status);
+      if (booking.startTime <= new Date()) {
+        throw new UnprocessableEntityException({ message: 'This booking has already started', code: 'BOOKING_STARTED' });
+      }
+      await this.repo.confirm(tx, id);
+      return { ...this.view(booking), status: 'confirmed' as const, refundPaise: 0 };
+    });
+  }
+
+  // The player gets everything back. Rejecting again returns the same result and refunds nothing more.
+  reject(id: string) {
+    return this.repo.transaction(async (tx) => {
+      const booking = await this.lockOrFail(tx, id);
+      if (booking.status === 'rejected') return { ...this.view(booking), refundPaise: await this.repo.findRefund(tx, id) };
+      if (booking.status !== 'pending') throw this.notPending(booking.status);
+      const refundPaise = await closeWithFullRefund(tx, booking, 'rejected');
+      return { ...this.view(booking), status: 'rejected' as const, refundPaise };
+    });
+  }
+
+  private async lockOrFail(tx: Parameters<OwnerBookingsRepository['lock']>[0], id: string) {
+    const booking = await this.repo.lock(tx, id);
+    if (!booking) throw new NotFoundException('Booking not found');
+    return booking;
+  }
+
+  private notPending(status: string) {
+    return new UnprocessableEntityException({ message: `Only a pending booking can be approved or rejected, this one is ${status}`, code: 'BOOKING_NOT_PENDING' });
+  }
+
+  private view(b: { id: string; courtId: string; sport: string | null; status: string; startTime: Date; endTime: Date; amountPaise: number }) {
+    return { id: b.id, courtId: b.courtId, sport: b.sport, status: b.status, startTime: b.startTime, endTime: b.endTime, amountPaise: b.amountPaise };
   }
 }

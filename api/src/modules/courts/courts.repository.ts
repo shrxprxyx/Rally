@@ -35,12 +35,13 @@ export class CourtsRepository {
 
   update(id: string, input: UpdateCourtInput) {
     return this.db.transaction(async (tx) => {
-      if (input.name !== undefined || input.description !== undefined) {
+      if (input.name !== undefined || input.description !== undefined || input.requiresApproval !== undefined) {
         await tx
           .update(courts)
           .set({
             ...(input.name !== undefined && { name: input.name }),
             ...(input.description !== undefined && { description: input.description }),
+            ...(input.requiresApproval !== undefined && { requiresApproval: input.requiresApproval }),
           })
           .where(eq(courts.id, id));
       }

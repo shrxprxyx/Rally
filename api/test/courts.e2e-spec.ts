@@ -81,9 +81,16 @@ describe('PATCH /v1/owner/courts/:id', () => {
     expect(resported).toMatchObject({ name: 'Renamed', sports: ['football'] });
   });
 
+  it('switches approval mode on and off, and a new court starts with it off', async () => {
+    const { id } = await newCourt();
+    expect((await (await mine().get(`/owner/facilities/${facilityId}/courts`)).json()).items.find((c: { id: string }) => c.id === id).requiresApproval).toBe(false);
+    expect(await (await mine().patch(`/owner/courts/${id}`, { requiresApproval: true })).json()).toMatchObject({ requiresApproval: true });
+    expect(await (await mine().patch(`/owner/courts/${id}`, { requiresApproval: false })).json()).toMatchObject({ requiresApproval: false });
+  });
+
   it.each([
     ['an empty body', {}],
-    ['switching approval on, which has its own step', { requiresApproval: true }],
+    ['an approval flag that is not a boolean', { requiresApproval: 'yes' }],
     ['no sports', { sports: [] }],
     ['a facility id', { facilityId: '00000000-0000-4000-8000-000000000001' }],
   ])('returns 400 for %s', async (_label, body) => {

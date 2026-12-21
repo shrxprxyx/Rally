@@ -8,16 +8,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Database, DB } from '../../db/db.module.js';
-import { courts, facilities } from '../../db/schema/index.js';
+import { bookings, courts, facilities } from '../../db/schema/index.js';
 import { OWNED_RESOURCE_KEY, type OwnedResource } from '../decorators/owned-resource.decorator.js';
 import type { AuthedRequest } from './auth.guard.js';
 
 const id = z.uuid();
+const NAMES = { facility: 'Facility', court: 'Court', booking: 'Booking' } as const;
 
-// Used on `/owner/*` routes that take an `:id` (NFR-6). Add it with @OwnsResource('facility' | 'court').
+// Used on `/owner/*` routes that take an `:id` (NFR-6). Add it with @OwnsResource('facility' | 'court' | 'booking').
+// A booking is owned through its court. A maintenance block is not a booking, so its id is 404 here.
 // A resource that does not exist is 404, and one that belongs to another owner is 403.
 // The role check (owners only) is done by the global RolesGuard, so this only checks who owns the resource.
 @Injectable()
@@ -39,7 +41,7 @@ export class CourtOwnerGuard implements CanActivate {
     if (!parsed.success) throw new BadRequestException('Invalid id');
 
     const ownerId = await this.findOwner(resource, parsed.data);
-    if (!ownerId) throw new NotFoundException(`${resource === 'facility' ? 'Facility' : 'Court'} not found`);
+    if (!ownerId) throw new NotFoundException(`${NAMES[resource]} not found`);
     if (ownerId !== req.user?.id) throw new ForbiddenException('You do not own this');
     return true;
   }
@@ -47,6 +49,15 @@ export class CourtOwnerGuard implements CanActivate {
   private async findOwner(resource: OwnedResource, resourceId: string): Promise<string | undefined> {
     if (resource === 'facility') {
       const [row] = await this.db.select({ ownerId: facilities.ownerId }).from(facilities).where(eq(facilities.id, resourceId));
+      return row?.ownerId;
+    }
+    if (resource === 'booking') {
+      const [row] = await this.db
+        .select({ ownerId: facilities.ownerId })
+        .from(bookings)
+        .innerJoin(courts, eq(courts.id, bookings.courtId))
+        .innerJoin(facilities, eq(facilities.id, courts.facilityId))
+        .where(and(eq(bookings.id, resourceId), eq(bookings.kind, 'booking')));
       return row?.ownerId;
     }
     const [row] = await this.db

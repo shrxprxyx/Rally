@@ -21,6 +21,7 @@ let ben: Awaited<ReturnType<typeof createAuthUser>>;
 let player: Awaited<ReturnType<typeof createAuthUser>>;
 let facilityId: string;
 let courtId: string;
+let bookingId: string;
 
 type Route = { method: string; path: string };
 
@@ -49,6 +50,7 @@ function pathFor(route: Route) {
   const withIds = (id: string) => route.path.replace(/:id\b/, id).replace(/:\w+/g, () => randomUUID());
   if (route.path.startsWith('/owner/facilities/:id')) return withIds(facilityId);
   if (route.path.startsWith('/owner/courts/:id')) return withIds(courtId);
+  if (route.path.startsWith('/owner/bookings/:id')) return withIds(bookingId);
   if (!route.path.includes(':')) return route.path;
   throw new Error(`Unknown owner route shape: ${route.method} ${route.path}. Teach pathFor() in owner-routes.e2e-spec.ts about it.`);
 }
@@ -67,10 +69,16 @@ beforeAll(async () => {
   ({ app, url } = await startApp());
   facilityId = (await (await api(url, ana.token).post('/owner/facilities', { name: 'Route Hub', address: 'Main Road', location: { lat: 12.9, lng: 77.6 } })).json()).id;
   courtId = (await (await api(url, ana.token).post(`/owner/facilities/${facilityId}/courts`, { name: 'Court', sports: ['tennis'] })).json()).id;
+  // A waiting booking of Ana's court, so the booking routes have something real to refuse Ben.
+  const start = new Date(Date.now() + 7 * 86_400_000);
+  const [booking] = await sql`INSERT INTO bookings (court_id, profile_id, kind, sport, status, start_time, end_time, amount_paise)
+                              VALUES (${courtId}, ${player.id}, 'booking', 'tennis', 'pending', ${start}, ${new Date(start.getTime() + 3_600_000)}, 0) RETURNING id`;
+  bookingId = booking!.id;
 });
 
 afterAll(async () => {
   await app.close();
+  await sql`DELETE FROM bookings WHERE court_id = ${courtId}`;
   await sql`DELETE FROM court_sports WHERE court_id = ${courtId}`;
   await sql`DELETE FROM courts WHERE id = ${courtId}`;
   await sql`DELETE FROM facilities WHERE id = ${facilityId}`;
@@ -82,7 +90,7 @@ afterAll(async () => {
 describe('every /owner route', () => {
   it('is found in the app, so the checks below are not empty', () => {
     const owner = allRoutes().filter((r) => r.path.startsWith('/owner'));
-    expect(owner.length).toBeGreaterThanOrEqual(14);
+    expect(owner.length).toBeGreaterThanOrEqual(16);
     expect(owner).toContainEqual({ method: 'POST', path: '/owner/facilities' });
     expect(owner).toContainEqual({ method: 'DELETE', path: '/owner/courts/:id/images/:imageId' });
   });
@@ -101,7 +109,7 @@ describe('every /owner route', () => {
 
   it('returns 403 to another owner on every route that takes an id', async () => {
     const withId = allRoutes().filter((r) => r.path.startsWith('/owner') && r.path.includes(':id'));
-    expect(withId.length).toBeGreaterThanOrEqual(12);
+    expect(withId.length).toBeGreaterThanOrEqual(14);
     for (const route of withId) {
       expect(`${route.method} ${route.path} -> ${(await call(route, ben.token)).status}`).toBe(`${route.method} ${route.path} -> 403`);
     }
@@ -110,5 +118,7 @@ describe('every /owner route', () => {
   it('changed nothing along the way', async () => {
     const [court] = await sql`SELECT (SELECT count(*)::int FROM courts WHERE facility_id = ${facilityId}) AS courts, (SELECT name FROM facilities WHERE id = ${facilityId}) AS name`;
     expect(court).toEqual({ courts: 1, name: 'Route Hub' });
+    const [booking] = await sql`SELECT status FROM bookings WHERE id = ${bookingId}`;
+    expect(booking).toEqual({ status: 'pending' });
   });
 });

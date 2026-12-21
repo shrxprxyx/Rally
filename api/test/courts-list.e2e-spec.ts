@@ -180,14 +180,17 @@ describe('GET /v1/courts', () => {
   });
 
   it('orders through the spatial index', async () => {
-    // With few rows the planner prefers a table scan, so switch that off to see which index it would use.
+    // With few rows the planner chooses by cost, not by what the indexes can do, so the plan depends on table size.
+    // Switching off table scans and full sorts makes it show whether the spatial index can serve the order: it scans
+    // the index nearest-first ("Order By") and only sorts ties by court id (an incremental sort).
     const plan = await sql.begin(async (tx) => {
       await tx`SET LOCAL enable_seqscan = off`;
+      await tx`SET LOCAL enable_sort = off`;
       const rows = await tx`EXPLAIN SELECT c.id FROM courts c JOIN facilities f ON f.id = c.facility_id
         WHERE f.verification_status = 'verified'
         ORDER BY f.location <-> ST_SetSRID(ST_MakePoint(${LNG}, ${LAT}), 4326)::geography, c.id LIMIT 20`;
       return rows.map((r) => r['QUERY PLAN']).join('\n');
     });
-    expect(plan).toContain('facilities_location_gist');
+    expect(plan).toMatch(/Index Scan using facilities_location_gist on facilities[\s\S]*Order By:/);
   });
 });

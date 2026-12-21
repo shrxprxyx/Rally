@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlots, checkSlot, localParts, weekdayOf, type DayHours } from './slot-rules.js';
+import { buildSlots, checkSlot, localInstant, localParts, weekdayOf, type DayHours } from './slot-rules.js';
 
 const hours: DayHours = { opensAt: '06:00', closesAt: '22:00', slotMinutes: 60 };
 const now = new Date('2030-01-01T00:00:00Z');
@@ -121,5 +121,12 @@ describe('weekdayOf', () => {
   it('returns the weekday of the local date, Sunday as 0', () => {
     expect(weekdayOf('2030-03-03')).toBe(0);
     expect(weekdayOf('2030-03-04')).toBe(1);
+  });
+});
+
+describe('localInstant', () => {
+  it('converts an Asia/Kolkata wall-clock time to UTC', () => {
+    expect(localInstant('2030-03-04', '10:00').toISOString()).toBe('2030-03-04T04:30:00.000Z');
+    expect(localInstant('2030-03-04', '03:00').toISOString()).toBe('2030-03-03T21:30:00.000Z');
   });
 });

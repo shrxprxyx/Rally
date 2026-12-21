@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import {
+  latitudeSchema,
+  longitudeSchema,
+  paginationSchema,
   paiseSchema,
   sportSchema,
   timeOfDaySchema,
@@ -89,12 +92,33 @@ export const createBlockSchema = z
 // "YYYY-MM-DD", a calendar day in Asia/Kolkata.
 export const slotsQuerySchema = z.object({ date: z.iso.date() });
 
+// DIS-1, DIS-2. The player's location is needed for the distance order and is never stored or returned.
+// `date` and `time` go together: courts that have a free slot starting then. `minRating` is accepted for the
+// day reviews exist (Phase 3); until then no court has a rating and the filter keeps every court.
+export const listCourtsQuerySchema = z
+  .object({
+    lat: z.coerce.number().pipe(latitudeSchema),
+    lng: z.coerce.number().pipe(longitudeSchema),
+    sport: sportSchema.optional(),
+    minPricePaise: z.coerce.number().int().nonnegative().optional(),
+    maxPricePaise: z.coerce.number().int().nonnegative().optional(),
+    date: z.iso.date().optional(),
+    time: timeOfDaySchema.optional(),
+    minRating: z.coerce.number().min(1).max(5).optional(),
+  })
+  .extend(paginationSchema.shape)
+  .refine((q) => q.minPricePaise === undefined || q.maxPricePaise === undefined || q.minPricePaise <= q.maxPricePaise, {
+    message: 'minPricePaise must not be above maxPricePaise',
+  })
+  .refine((q) => (q.date === undefined) === (q.time === undefined), { message: 'Send date and time together' });
+
 export type CreateCourtInput = z.infer<typeof createCourtSchema>;
 export type UpdateCourtInput = z.infer<typeof updateCourtSchema>;
 export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;
 export type SetPricesInput = z.infer<typeof setPricesSchema>;
 export type CreateBlockInput = z.infer<typeof createBlockSchema>;
+export type ListCourtsQuery = z.infer<typeof listCourtsQuerySchema>;
 export type SlotsQuery = z.infer<typeof slotsQuerySchema>;
 export type RequestUploadInput = z.infer<typeof requestUploadSchema>;
 export type AddImageInput = z.infer<typeof addImageSchema>;

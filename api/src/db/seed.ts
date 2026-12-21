@@ -11,14 +11,31 @@ const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const PLAYER_ID = '00000000-0000-4000-8000-000000000002';
 const STARTING_BALANCE_PAISE = 500_000; // simulated payment
 
+// Spread over Bengaluru, plus one in Mysuru and one in Chennai, so distance sorting and filters have something to chew on.
+const id = (kind: 'f' | 'c', n: number) => `00000000-0000-4000-8000-${kind}${String(n).padStart(11, '0')}`;
+
 const facilities = [
   { id: '00000000-0000-4000-8000-0000000000f1', name: 'Indiranagar Sports Hub', address: '100 Feet Road, Indiranagar, Bengaluru', lng: 77.6408, lat: 12.9784 },
   { id: '00000000-0000-4000-8000-0000000000f2', name: 'Koramangala Courts', address: '80 Feet Road, Koramangala, Bengaluru', lng: 77.6245, lat: 12.9352 },
+  { id: id('f', 3), name: 'HSR Smash Arena', address: 'Sector 2, HSR Layout, Bengaluru', lng: 77.6501, lat: 12.9116 },
+  { id: id('f', 4), name: 'Jayanagar Sports Club', address: '4th Block, Jayanagar, Bengaluru', lng: 77.5838, lat: 12.9254 },
+  { id: id('f', 5), name: 'Whitefield Play Park', address: 'ITPL Main Road, Whitefield, Bengaluru', lng: 77.7500, lat: 12.9698 },
+  { id: id('f', 6), name: 'Hebbal Turf Ground', address: 'Bellary Road, Hebbal, Bengaluru', lng: 77.5970, lat: 13.0358 },
+  { id: id('f', 7), name: 'Mysuru Sports Centre', address: 'Vijayanagar, Mysuru', lng: 76.6394, lat: 12.2958 },
+  { id: id('f', 8), name: 'Adyar Courts', address: 'Besant Nagar, Chennai', lng: 80.2707, lat: 13.0067 },
 ];
 
 const courts = [
   { id: '00000000-0000-4000-8000-0000000000c1', facilityId: facilities[0]!.id, name: 'Badminton Court 1', sport: 'badminton' as const, pricePaise: 40_000 },
   { id: '00000000-0000-4000-8000-0000000000c2', facilityId: facilities[1]!.id, name: 'Football Turf', sport: 'football' as const, pricePaise: 120_000 },
+  { id: id('c', 3), facilityId: facilities[2]!.id, name: 'Badminton Court A', sport: 'badminton' as const, pricePaise: 35_000 },
+  { id: id('c', 4), facilityId: facilities[2]!.id, name: 'Pickleball Court', sport: 'pickleball' as const, pricePaise: 50_000 },
+  { id: id('c', 5), facilityId: facilities[3]!.id, name: 'Basketball Court', sport: 'basketball' as const, pricePaise: 80_000 },
+  { id: id('c', 6), facilityId: facilities[3]!.id, name: 'Tennis Court 1', sport: 'tennis' as const, pricePaise: 90_000 },
+  { id: id('c', 7), facilityId: facilities[4]!.id, name: 'Football Turf', sport: 'football' as const, pricePaise: 150_000 },
+  { id: id('c', 8), facilityId: facilities[5]!.id, name: 'Football Turf 5-a-side', sport: 'football' as const, pricePaise: 100_000 },
+  { id: id('c', 9), facilityId: facilities[6]!.id, name: 'Badminton Court 1', sport: 'badminton' as const, pricePaise: 25_000 },
+  { id: id('c', 10), facilityId: facilities[7]!.id, name: 'Tennis Court', sport: 'tennis' as const, pricePaise: 70_000 },
 ];
 
 const client = postgres(loadEnv().DATABASE_URL, { max: 1 });
@@ -52,13 +69,12 @@ await db.transaction(async (tx) => {
     }
   }
 
-  // Prices have no natural unique key, so only add them to a fresh database.
-  const [{ count } = { count: 0 }] = await tx.select({ count: sql<number>`count(*)::int` }).from(s.priceRules);
-  if (count === 0) {
-    for (const c of courts) {
-      for (let weekday = 0; weekday <= 6; weekday++) {
-        await tx.insert(s.priceRules).values({ courtId: c.id, sport: c.sport, weekday, startTime: '06:00', endTime: '22:00', pricePaise: c.pricePaise });
-      }
+  // Prices have no natural unique key, so a court only gets its prices if it has none yet.
+  for (const c of courts) {
+    const [{ count } = { count: 0 }] = await tx.select({ count: sql<number>`count(*)::int` }).from(s.priceRules).where(sql`${s.priceRules.courtId} = ${c.id}`);
+    if (count > 0) continue;
+    for (let weekday = 0; weekday <= 6; weekday++) {
+      await tx.insert(s.priceRules).values({ courtId: c.id, sport: c.sport, weekday, startTime: '06:00', endTime: '22:00', pricePaise: c.pricePaise });
     }
   }
 });

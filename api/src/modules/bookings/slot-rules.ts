@@ -50,13 +50,23 @@ const IST_OFFSET_MINUTES = 330;
 
 export type Slot = { start: Date; end: Date };
 
+// The UTC instant (ms) at which a local calendar day ("YYYY-MM-DD", Asia/Kolkata) starts.
+export function localMidnight(date: string): number {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, day) - IST_OFFSET_MINUTES * 60_000;
+}
+
+// The UTC instant of a wall-clock time ("HH:MM") on a local date.
+export function localInstant(date: string, time: string): Date {
+  return new Date(localMidnight(date) + toMinutes(time) * 60_000);
+}
+
 // Every slot of one local calendar day ("YYYY-MM-DD" in Asia/Kolkata), as UTC instants.
 // Courts cannot close after midnight (the hours schema needs opensAt < closesAt), so a day never spills into the next.
 // A trailing gap shorter than one slot is not offered. No hours means the court is closed that day.
 export function buildSlots(date: string, hours: DayHours | undefined): Slot[] {
   if (!hours) return [];
-  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  const midnight = Date.UTC(year, month - 1, day) - IST_OFFSET_MINUTES * 60_000;
+  const midnight = localMidnight(date);
   const closes = toMinutes(hours.closesAt);
   const slots: Slot[] = [];
   for (let m = toMinutes(hours.opensAt); m + hours.slotMinutes <= closes; m += hours.slotMinutes) {

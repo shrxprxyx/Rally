@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { slotsQuerySchema, type SlotsQuery } from '@rally/shared';
+import { listCourtsQuerySchema, type ListCourtsQuery, slotsQuerySchema, type SlotsQuery } from '@rally/shared';
 import { z } from 'zod';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
@@ -16,6 +16,11 @@ export class DiscoveryController {
     private readonly discovery: DiscoveryService,
     private readonly slots: SlotsService,
   ) {}
+
+  @Get()
+  list(@Query(new ZodValidationPipe(listCourtsQuerySchema)) query: ListCourtsQuery) {
+    return this.discovery.list(query);
+  }
 
   @Get(':id')
   detail(@Param('id', idParam()) id: string) {

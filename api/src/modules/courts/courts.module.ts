@@ -4,6 +4,7 @@ import { CourtsController } from './courts.controller.js';
 import { CourtsRepository } from './courts.repository.js';
 import { CourtsService } from './courts.service.js';
 import { DiscoveryController } from './discovery.controller.js';
+import { DiscoveryRepository } from './discovery.repository.js';
 import { DiscoveryService } from './discovery.service.js';
 import { SlotsRepository } from './slots.repository.js';
 import { SlotsService } from './slots.service.js';
@@ -11,6 +12,6 @@ import { SlotsService } from './slots.service.js';
 @Module({
   imports: [StorageModule],
   controllers: [CourtsController, DiscoveryController],
-  providers: [CourtsService, CourtsRepository, DiscoveryService, SlotsService, SlotsRepository],
+  providers: [CourtsService, CourtsRepository, DiscoveryService, DiscoveryRepository, SlotsService, SlotsRepository],
 })
 export class CourtsModule {}

@@ -177,3 +177,95 @@ describe('who may approve or reject', () => {
     expect((await api(url, undefined).post(`/owner/bookings/${id}/reject`, {})).status).toBe(401);
   });
 });
+
+describe('POST /v1/owner/bookings/:id/cancel', () => {
+  // A confirmed booking: the player asks on a court without approval, so it is confirmed at once.
+  async function confirmed(day: number, hour: number) {
+    await setApproval(false);
+    const res = await player().post('/bookings', { courtId: f.courtId, sport: 'badminton', ...slot(day, hour) });
+    expect(res.status).toBe(201);
+    const booking = await res.json();
+    expect(booking.status).toBe('confirmed');
+    return booking.id as string;
+  }
+
+  it('cancels a confirmed booking, refunds everything and frees the slot', async () => {
+    const start = (await wallet()).balance;
+    const id = await confirmed(41, 10);
+    const res = await owner().post(`/owner/bookings/${id}/cancel`, {});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id, status: 'cancelled', refundPaise: PRICE_PAISE });
+    expect(await status(id)).toBe('cancelled');
+    const after = await wallet();
+    expect(after.balance).toBe(start);
+    expect(after.balance).toBe(after.ledger);
+    expect((await player().post('/bookings', { courtId: f.courtId, sport: 'badminton', ...slot(41, 10) })).status).toBe(201);
+  });
+
+  it('refunds in full even when the start is less than two hours away', async () => {
+    const start = new Date(Date.now() + 30 * 60_000);
+    const [row] = await sql`INSERT INTO bookings (court_id, profile_id, kind, sport, status, start_time, end_time, amount_paise)
+      VALUES (${f.courtId}, ${f.playerId}, 'booking', 'badminton', 'confirmed', ${start}, ${new Date(start.getTime() + 3_600_000)}, 0) RETURNING id`;
+    // No money moved for this row, so only the status and the refund amount are checked.
+    expect(await (await owner().post(`/owner/bookings/${row!.id}/cancel`, {})).json()).toMatchObject({ status: 'cancelled', refundPaise: 0 });
+    const paid = await confirmed(42, 10);
+    await sql`UPDATE bookings SET start_time = now() + interval '30 minutes', end_time = now() + interval '90 minutes' WHERE id = ${paid}`;
+    expect(await (await owner().post(`/owner/bookings/${paid}/cancel`, {})).json()).toMatchObject({ refundPaise: PRICE_PAISE });
+  });
+
+  it('refunds once, however many times or at once it is called', async () => {
+    const id = await confirmed(43, 10);
+    const start = await wallet();
+    const results = await Promise.all([1, 2, 3].map(() => owner().post(`/owner/bookings/${id}/cancel`, {})));
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    const bodies = await Promise.all(results.map((r) => r.json()));
+    expect(bodies.every((b) => b.status === 'cancelled' && b.refundPaise === PRICE_PAISE)).toBe(true);
+    const after = await wallet();
+    expect(after.balance).toBe(start.balance + PRICE_PAISE);
+    expect(after.balance).toBe(after.ledger);
+    const [{ n }] = (await sql`SELECT count(*)::int AS n FROM wallet_transactions WHERE booking_id = ${id} AND type = 'refund'`) as unknown as [{ n: number }];
+    expect(n).toBe(1);
+  });
+
+  it('changes nothing when the player already cancelled', async () => {
+    const id = await confirmed(44, 10);
+    await player().post(`/bookings/${id}/cancel`, {});
+    const before = await wallet();
+    const res = await owner().post(`/owner/bookings/${id}/cancel`, {});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: 'cancelled', refundPaise: PRICE_PAISE });
+    expect(await wallet()).toEqual(before);
+  });
+
+  it('refuses a booking that is waiting, rejected, expired or already started', async () => {
+    const waiting = await request(45, 10);
+    const refused = await owner().post(`/owner/bookings/${waiting}/cancel`, {});
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ code: 'BOOKING_NOT_CANCELLABLE' });
+    expect(await status(waiting)).toBe('pending');
+
+    await sql`UPDATE bookings SET status = 'expired' WHERE id = ${waiting}`;
+    expect((await owner().post(`/owner/bookings/${waiting}/cancel`, {})).status).toBe(422);
+
+    const started = await confirmed(46, 10);
+    await sql`UPDATE bookings SET start_time = now() - interval '3 hours', end_time = now() - interval '2 hours' WHERE id = ${started}`;
+    const late = await owner().post(`/owner/bookings/${started}/cancel`, {});
+    expect(late.status).toBe(422);
+    expect(await late.json()).toMatchObject({ code: 'BOOKING_STARTED' });
+    expect(await status(started)).toBe('confirmed');
+  });
+
+  it("is 403 for another owner, 404 for an unknown id or a block, and for logged-in owners only", async () => {
+    const id = await confirmed(47, 10);
+    const before = await wallet();
+    expect((await api(url, ben.token).post(`/owner/bookings/${id}/cancel`, {})).status).toBe(403);
+    expect((await owner().post('/owner/bookings/00000000-0000-4000-8000-000000000000/cancel', {})).status).toBe(404);
+    const block = slot(48, 10);
+    const [row] = await sql`INSERT INTO bookings (court_id, profile_id, kind, status, start_time, end_time) VALUES (${f.courtId}, ${ana.id}, 'maintenance', 'confirmed', ${block.startTime}, ${block.endTime}) RETURNING id`;
+    expect((await owner().post(`/owner/bookings/${row!.id}/cancel`, {})).status).toBe(404);
+    expect((await player().post(`/owner/bookings/${id}/cancel`, {})).status).toBe(403);
+    expect((await api(url, undefined).post(`/owner/bookings/${id}/cancel`, {})).status).toBe(401);
+    expect(await status(id)).toBe('confirmed');
+    expect(await wallet()).toEqual(before);
+  });
+});

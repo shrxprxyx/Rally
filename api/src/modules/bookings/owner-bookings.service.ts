@@ -44,6 +44,23 @@ export class OwnerBookingsService {
     });
   }
 
+  // OWN-7. The owner cancels a confirmed booking and the player gets everything back (SRS 4.1). A request still waiting
+  // is rejected instead. Cancelling again returns the same result and refunds nothing more, whoever cancelled first.
+  cancel(id: string) {
+    return this.repo.transaction(async (tx) => {
+      const booking = await this.lockOrFail(tx, id);
+      if (booking.status === 'cancelled') return { ...this.view(booking), refundPaise: await this.repo.findRefund(tx, id) };
+      if (booking.status !== 'confirmed') {
+        throw new UnprocessableEntityException({ message: `Only a confirmed booking can be cancelled, this one is ${booking.status}`, code: 'BOOKING_NOT_CANCELLABLE' });
+      }
+      if (booking.startTime <= new Date()) {
+        throw new UnprocessableEntityException({ message: 'This booking has already started', code: 'BOOKING_STARTED' });
+      }
+      const refundPaise = await closeWithFullRefund(tx, booking, 'cancelled');
+      return { ...this.view(booking), status: 'cancelled' as const, refundPaise };
+    });
+  }
+
   private async lockOrFail(tx: Parameters<OwnerBookingsRepository['lock']>[0], id: string) {
     const booking = await this.repo.lock(tx, id);
     if (!booking) throw new NotFoundException('Booking not found');

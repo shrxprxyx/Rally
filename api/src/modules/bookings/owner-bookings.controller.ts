@@ -35,4 +35,12 @@ export class OwnerBookingsController {
   reject(@Param('id') id: string) {
     return this.bookings.reject(id);
   }
+
+  @Post(':id/cancel')
+  @OwnsResource('booking')
+  @UseGuards(CourtOwnerGuard)
+  @HttpCode(200)
+  cancel(@Param('id') id: string) {
+    return this.bookings.cancel(id);
+  }
 }

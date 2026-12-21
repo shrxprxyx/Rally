@@ -4,7 +4,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { api } from '../lib/api';
+import { ApiError } from '../lib/apiClient';
 import { missingEnv, readEnv } from '../lib/env';
+import { formatDateTime, formatDistanceKm, formatRupees } from '../lib/format';
+import { queryClient } from '../lib/queryClient';
 
 // Phase 1 part 8a: proves the new libraries load and work on a real device. Removed with the Phase 0 screen in 8f.
 type Row = { label: string; result: string };
@@ -53,9 +57,35 @@ async function run(): Promise<Row[]> {
     if (error.message !== 'Invalid login credentials') throw new Error(error.message);
     return 'answered "Invalid login credentials"';
   });
-  await check('api', async () => {
-    const res = await fetch(`${readEnv().apiUrl}/v1/health`);
-    return `health ${res.status}`;
+  // Part 8b. A Supabase session is bigger than 2 KB, which SecureStore has warned about, so prove a large value survives.
+  await check('secure-store 4 KB', async () => {
+    const big = 'x'.repeat(4000);
+    await SecureStore.setItemAsync('rally-big', big);
+    const back = await SecureStore.getItemAsync('rally-big');
+    await SecureStore.deleteItemAsync('rally-big');
+    if (back !== big) throw new Error(`read back ${back?.length ?? 'nothing'} characters`);
+    return '4000 characters kept';
+  });
+  await check('format', () => `${formatRupees(12_345_650)} | ${formatDateTime('2030-03-04T04:30:00Z')} | ${formatDistanceKm(0.4)}`);
+  await check('query client', () => `retry ${typeof queryClient.getDefaultOptions().queries?.retry}`);
+  await check('api public', async () => `health ${JSON.stringify(await api.get('/health'))}`);
+  // Signed out, a protected route must come back as a clear "sign in again" error, through the renew-and-give-up path.
+  await check('api signed out', async () => {
+    const error = await api.get('/me').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    if (!(error instanceof ApiError) || error.kind !== 'unauthorized') throw new Error(`got ${String(error)}`);
+    return `ApiError ${error.kind}: "${error.message}"`;
+  });
+  // An answer that is a refusal, not a network fault: an unknown path comes back as 404, and the wrapper must say "client", not "network".
+  await check('api refusal', async () => {
+    const error = await api.get('/no-such-route').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    if (!(error instanceof ApiError) || error.kind !== 'client' || error.status !== 404) throw new Error(`got ${String(error)}`);
+    return `${error.kind} ${error.status}`;
   });
   return rows;
 }

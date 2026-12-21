@@ -86,11 +86,15 @@ export const createBlockSchema = z
   .object({ startTime: utcDateTimeSchema, endTime: utcDateTimeSchema })
   .refine((b) => b.startTime < b.endTime, { message: 'startTime must be before endTime' });
 
+// "YYYY-MM-DD", a calendar day in Asia/Kolkata.
+export const slotsQuerySchema = z.object({ date: z.iso.date() });
+
 export type CreateCourtInput = z.infer<typeof createCourtSchema>;
 export type UpdateCourtInput = z.infer<typeof updateCourtSchema>;
 export type SetHoursInput = z.infer<typeof setHoursSchema>;
 export type PriceRule = z.infer<typeof priceRuleSchema>;
 export type SetPricesInput = z.infer<typeof setPricesSchema>;
 export type CreateBlockInput = z.infer<typeof createBlockSchema>;
+export type SlotsQuery = z.infer<typeof slotsQuerySchema>;
 export type RequestUploadInput = z.infer<typeof requestUploadSchema>;
 export type AddImageInput = z.infer<typeof addImageSchema>;

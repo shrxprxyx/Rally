@@ -8,6 +8,7 @@
     "start": "node --env-file=../.env dist/main.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=../.env src/db/migrate.ts",
+    "cron": "tsx --env-file=../.env scripts/local-cron.ts",
     "db:seed": "tsx --env-file=../.env src/db/seed.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

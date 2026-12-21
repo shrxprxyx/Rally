@@ -80,7 +80,10 @@ pnpm --filter api db:migrate
 pnpm --filter api db:seed            # sample facilities and courts (optional)
 pnpm --filter api build:watch       # keeps api/dist up to date (leave running)
 pnpm --filter api start:dev         # API on port 3000, restarts on rebuild
+pnpm --filter api cron              # optional: calls the expiry tick every minute (needs INTERNAL_TICK_SECRET in .env)
 ```
+
+`INTERNAL_TICK_SECRET` is any random string of 16 or more characters. Without it the tick is closed to everyone, and requests waiting for owner approval never expire locally.
 
 In a second window, with the phone connected by USB:
 

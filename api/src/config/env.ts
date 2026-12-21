@@ -10,6 +10,9 @@ const envSchema = z.object({
   // Requests per minute for one user (or one IP when not logged in). Booking is stricter (NFR-9).
   API_RATE_LIMIT: z.coerce.number().int().positive().default(120),
   BOOKING_RATE_LIMIT: z.coerce.number().int().positive().default(20),
+  // Server only. The cron job sends it in the `x-internal-secret` header to call /internal/tick. Without it the tick is closed to everyone.
+  // `.env.example` ships it empty, so an empty value counts as not set.
+  INTERNAL_TICK_SECRET: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(16).optional()),
 });
 
 export type Env = z.infer<typeof envSchema>;

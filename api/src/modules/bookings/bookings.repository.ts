@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, lte } from 'drizzle-orm';
 import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
 import { bookings, courts, courtSports, facilities, operatingHours, priceRules, walletTransactions } from '../../db/schema/index.js';
@@ -102,6 +102,40 @@ export class BookingsRepository {
       .where(and(eq(bookings.id, id), eq(bookings.profileId, profileId), eq(bookings.kind, 'booking')))
       .for('update');
     return row;
+  }
+
+  // Locks any booking row, so approve, reject, cancel and expiry of one booking line up instead of all acting.
+  async lock(tx: Tx, id: string) {
+    const [row] = await tx
+      .select({
+        id: bookings.id,
+        courtId: bookings.courtId,
+        profileId: bookings.profileId,
+        sport: bookings.sport,
+        status: bookings.status,
+        startTime: bookings.startTime,
+        endTime: bookings.endTime,
+        amountPaise: bookings.amountPaise,
+      })
+      .from(bookings)
+      .where(and(eq(bookings.id, id), eq(bookings.kind, 'booking')))
+      .for('update');
+    return row;
+  }
+
+  async confirm(tx: Tx, id: string) {
+    await tx.update(bookings).set({ status: 'confirmed' }).where(eq(bookings.id, id));
+  }
+
+  // Requests that have waited since `cutoff` or longer, oldest first. A plain read: each one is locked and checked again before it changes.
+  async findPendingBefore(cutoff: Date, limit: number): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(and(eq(bookings.kind, 'booking'), eq(bookings.status, 'pending'), lte(bookings.createdAt, cutoff)))
+      .orderBy(asc(bookings.createdAt), asc(bookings.id))
+      .limit(limit);
+    return rows.map((r) => r.id);
   }
 
   async markCancelled(tx: Tx, id: string) {

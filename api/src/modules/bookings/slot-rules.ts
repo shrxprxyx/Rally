@@ -44,3 +44,29 @@ export function checkSlot(start: Date, end: Date, hours: DayHours | undefined, n
   if ((startMinutes - opens) % hours.slotMinutes !== 0) return 'SLOT_MISALIGNED';
   return null;
 }
+
+// Asia/Kolkata is UTC+05:30 all year (no daylight saving), so a fixed offset is exact.
+const IST_OFFSET_MINUTES = 330;
+
+export type Slot = { start: Date; end: Date };
+
+// Every slot of one local calendar day ("YYYY-MM-DD" in Asia/Kolkata), as UTC instants.
+// Courts cannot close after midnight (the hours schema needs opensAt < closesAt), so a day never spills into the next.
+// A trailing gap shorter than one slot is not offered. No hours means the court is closed that day.
+export function buildSlots(date: string, hours: DayHours | undefined): Slot[] {
+  if (!hours) return [];
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const midnight = Date.UTC(year, month - 1, day) - IST_OFFSET_MINUTES * 60_000;
+  const closes = toMinutes(hours.closesAt);
+  const slots: Slot[] = [];
+  for (let m = toMinutes(hours.opensAt); m + hours.slotMinutes <= closes; m += hours.slotMinutes) {
+    slots.push({ start: new Date(midnight + m * 60_000), end: new Date(midnight + (m + hours.slotMinutes) * 60_000) });
+  }
+  return slots;
+}
+
+// The hours row for a local date, picked by the weekday of that date.
+export function weekdayOf(date: string): number {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}

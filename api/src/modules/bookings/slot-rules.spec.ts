@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSlot, localParts, type DayHours } from './slot-rules.js';
+import { buildSlots, checkSlot, localParts, weekdayOf, type DayHours } from './slot-rules.js';
 
 const hours: DayHours = { opensAt: '06:00', closesAt: '22:00', slotMinutes: 60 };
 const now = new Date('2030-01-01T00:00:00Z');
@@ -72,5 +72,54 @@ describe('checkSlot', () => {
 
   it('reads Postgres time values with seconds', () => {
     expect(checkSlot(...slot(10), { ...hours, opensAt: '06:00:00', closesAt: '22:00:00' }, now)).toBeNull();
+  });
+});
+
+describe('buildSlots', () => {
+  it('builds hourly slots from opening to closing, as UTC instants', () => {
+    const slots = buildSlots('2030-03-04', hours);
+    expect(slots).toHaveLength(16);
+    // 06:00 IST is 00:30 UTC.
+    expect(slots[0]!.start.toISOString()).toBe('2030-03-04T00:30:00.000Z');
+    expect(slots[0]!.end.toISOString()).toBe('2030-03-04T01:30:00.000Z');
+    expect(slots[15]!.end.toISOString()).toBe('2030-03-04T16:30:00.000Z');
+  });
+
+  it('keeps slots back to back with no gap or overlap', () => {
+    const slots = buildSlots('2030-03-04', hours);
+    slots.slice(1).forEach((s, i) => expect(s.start).toEqual(slots[i]!.end));
+  });
+
+  it('uses the slot length, and drops a trailing gap shorter than one slot', () => {
+    const slots = buildSlots('2030-03-04', { opensAt: '06:00', closesAt: '07:45', slotMinutes: 45 });
+    expect(slots).toHaveLength(2);
+    expect(buildSlots('2030-03-04', { opensAt: '06:00', closesAt: '08:00', slotMinutes: 45 })).toHaveLength(2);
+  });
+
+  it('puts a slot that starts before 05:30 IST on the previous UTC day', () => {
+    const [first] = buildSlots('2030-03-04', { opensAt: '00:00', closesAt: '02:00', slotMinutes: 60 });
+    expect(first!.start.toISOString()).toBe('2030-03-03T18:30:00.000Z');
+  });
+
+  it('stays inside the local day for a late closing time', () => {
+    const slots = buildSlots('2030-03-04', { opensAt: '22:00', closesAt: '23:59', slotMinutes: 60 });
+    expect(slots).toHaveLength(1);
+    expect(slots[0]!.end.toISOString()).toBe('2030-03-04T17:30:00.000Z');
+  });
+
+  it('returns no slots on a closed day', () => {
+    expect(buildSlots('2030-03-04', undefined)).toEqual([]);
+  });
+
+  it('agrees with checkSlot: every built slot is valid', () => {
+    const before = new Date('2030-01-01T00:00:00Z');
+    for (const s of buildSlots('2030-03-04', hours)) expect(checkSlot(s.start, s.end, hours, before)).toBeNull();
+  });
+});
+
+describe('weekdayOf', () => {
+  it('returns the weekday of the local date, Sunday as 0', () => {
+    expect(weekdayOf('2030-03-03')).toBe(0);
+    expect(weekdayOf('2030-03-04')).toBe(1);
   });
 });

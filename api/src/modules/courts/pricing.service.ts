@@ -17,3 +17,18 @@ export function priceForSlot(rules: PriceRuleRow[], slot: { sport: string; weekd
   if (covering.length === 0) return undefined;
   return covering.reduce((latest, r) => (toMinutes(r.startTime) > toMinutes(latest.startTime) ? r : latest)).pricePaise;
 }
+
+// The cheapest and dearest price per sport, for the court detail screen. Exact slot prices come from the slots endpoint.
+// Sports with no price rule are left out, and the list is sorted by sport so the response is stable.
+export function summarizePrices(rules: Pick<PriceRuleRow, 'sport' | 'pricePaise'>[]): { sport: string; fromPaise: number; toPaise: number }[] {
+  const bySport = new Map<string, { sport: string; fromPaise: number; toPaise: number }>();
+  for (const { sport, pricePaise } of rules) {
+    const entry = bySport.get(sport);
+    if (!entry) bySport.set(sport, { sport, fromPaise: pricePaise, toPaise: pricePaise });
+    else {
+      entry.fromPaise = Math.min(entry.fromPaise, pricePaise);
+      entry.toPaise = Math.max(entry.toPaise, pricePaise);
+    }
+  }
+  return [...bySport.values()].sort((a, b) => a.sport.localeCompare(b.sport));
+}

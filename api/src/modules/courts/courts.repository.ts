@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateCourtInput, SetHoursInput, SetPricesInput, UpdateCourtInput } from '@rally/shared';
-import { and, asc, count, eq, gt, inArray, max } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import { lockCourt } from '../../db/court-lock.js';
 import { DB, type Database } from '../../db/db.module.js';
-import { bookings, courtImages, courts, courtSports, operatingHours, priceRules } from '../../db/schema/index.js';
+import { bookings, courtImages, courts, courtSports, facilities, operatingHours, priceRules } from '../../db/schema/index.js';
 
 type Sport = (typeof courtSports.$inferSelect)['sport'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -130,6 +130,25 @@ export class CourtsRepository {
     return (await this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.id, id))))[0];
   }
 
+  // What a player may see: the court and its facility, only once the facility is verified (SRS 8.3).
+  async findVisible(id: string) {
+    const rows = await this.db
+      .select({
+        ...courtColumns,
+        facility: {
+          id: facilities.id,
+          name: facilities.name,
+          address: facilities.address,
+          description: facilities.description,
+          location: sql<{ lat: number; lng: number }>`json_build_object('lat', ST_Y(${facilities.location}::geometry), 'lng', ST_X(${facilities.location}::geometry))`,
+        },
+      })
+      .from(courts)
+      .innerJoin(facilities, eq(facilities.id, courts.facilityId))
+      .where(and(eq(courts.id, id), eq(facilities.verificationStatus, 'verified')));
+    return (await this.withDetails(rows))[0];
+  }
+
   async listForFacility(facilityId: string) {
     return this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.facilityId, facilityId)).orderBy(asc(courts.createdAt), asc(courts.id)));
   }
@@ -140,7 +159,7 @@ export class CourtsRepository {
   }
 
   // Adds each court's sports, weekly hours, prices and photos, using four queries however many courts there are.
-  private async withDetails(rows: { id: string }[]) {
+  private async withDetails<R extends { id: string }>(rows: R[]) {
     const ids = rows.map((r) => r.id);
     if (ids.length === 0) return [];
     const [sports, hours, prices, images] = await Promise.all([
@@ -149,7 +168,7 @@ export class CourtsRepository {
       this.db.select().from(priceRules).where(inArray(priceRules.courtId, ids)).orderBy(asc(priceRules.sport), asc(priceRules.weekday), asc(priceRules.startTime)),
       this.db.select().from(courtImages).where(inArray(courtImages.courtId, ids)).orderBy(asc(courtImages.position)),
     ]);
-    return (rows as (typeof courts.$inferSelect)[]).map((court) => ({
+    return rows.map((court) => ({
       ...court,
       sports: sports.filter((s) => s.courtId === court.id).map((s) => s.sport),
       hours: hours

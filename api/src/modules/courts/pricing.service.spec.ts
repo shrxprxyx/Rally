@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PriceRuleRow, priceForSlot } from './pricing.service.js';
+import { type PriceRuleRow, priceForSlot, summarizePrices } from './pricing.service.js';
 
 const rule = (over: Partial<PriceRuleRow> = {}): PriceRuleRow => ({
   sport: 'badminton',
@@ -82,5 +82,24 @@ describe('priceForSlot', () => {
       expect(priceForSlot([...overlapping].reverse(), at(19))).toBe(60_000);
       expect(priceForSlot(overlapping, at(10))).toBe(30_000);
     });
+  });
+});
+
+describe('summarizePrices', () => {
+  it('gives the lowest and highest price per sport, sorted by sport', () => {
+    const rules = [
+      rule({ sport: 'tennis', pricePaise: 90_000 }),
+      rule({ sport: 'badminton', pricePaise: 40_000 }),
+      rule({ sport: 'badminton', pricePaise: 60_000 }),
+      rule({ sport: 'badminton', pricePaise: 50_000 }),
+    ];
+    expect(summarizePrices(rules)).toEqual([
+      { sport: 'badminton', fromPaise: 40_000, toPaise: 60_000 },
+      { sport: 'tennis', fromPaise: 90_000, toPaise: 90_000 },
+    ]);
+  });
+
+  it('returns an empty list when there are no rules', () => {
+    expect(summarizePrices([])).toEqual([]);
   });
 });

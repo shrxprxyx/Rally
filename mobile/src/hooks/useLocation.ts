@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { Coords } from '../lib/courts';
 import type { City } from '../lib/places';
 
@@ -9,14 +10,18 @@ import type { City } from '../lib/places';
 export type LocationState =
   | { status: 'locating' }
   | { status: 'ready'; coords: Coords; source: 'device' | 'place'; label?: string }
-  | { status: 'needsPlace'; reason: 'denied' | 'unavailable' };
+  | { status: 'needsPlace'; reason: NoLocationReason };
+
+// denied: the player said no, and Android will ask again. blocked: said no for good, so only the phone's settings can change
+// it (asking again shows nothing). unavailable: allowed, but location is switched off on the phone or there is no fix.
+export type NoLocationReason = 'denied' | 'blocked' | 'unavailable';
 
 // A last known position up to ten minutes old is plenty for sorting courts, and it answers at once.
 const MAX_AGE_MS = 10 * 60_000;
 
-async function readDevice(): Promise<{ coords: Coords } | { reason: 'denied' | 'unavailable' }> {
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== 'granted') return { reason: 'denied' };
+async function readDevice(): Promise<{ coords: Coords } | { reason: NoLocationReason }> {
+  const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+  if (status !== 'granted') return { reason: canAskAgain ? 'denied' : 'blocked' };
   try {
     const position = (await Location.getLastKnownPositionAsync({ maxAge: MAX_AGE_MS })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
     return { coords: { lat: position.coords.latitude, lng: position.coords.longitude } };
@@ -50,6 +55,16 @@ export function useLocation() {
   const setCity = useCallback((city: City) => {
     setState({ status: 'ready', coords: { lat: city.lat, lng: city.lng }, source: 'place', label: city.name });
   }, []);
+
+  // The player may have turned location on in the phone's settings. Coming back to the app, try again.
+  const waiting = state.status === 'needsPlace';
+  useEffect(() => {
+    if (!waiting) return;
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void locate();
+    });
+    return () => subscription.remove();
+  }, [waiting, locate]);
 
   // Looks up a typed place. Returns a message to show when it cannot be found, or null when the place was accepted.
   const setPlace = useCallback(async (text: string): Promise<string | null> => {

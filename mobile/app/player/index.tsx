@@ -7,10 +7,12 @@ import { PlaceForm } from '../../src/components/PlaceForm';
 import { Button, ChipRow, EmptyView, ErrorView, Icon, LoadingView, Text } from '../../src/components/ui';
 import { useCourts } from '../../src/hooks/useCourts';
 import { useLocation } from '../../src/hooks/useLocation';
-import { type CourtFilters, NO_FILTERS, PRICE_BANDS, PRICE_BAND_KEYS, SPORT_OPTIONS, type PriceBand, sportLabel } from '../../src/lib/courts';
+import { type CourtFilters, NO_FILTERS, PRICE_BANDS, PRICE_BAND_KEYS, SPORT_OPTIONS, type PriceBand, isFiltered, sportLabel } from '../../src/lib/courts';
+import { HOUR_OPTIONS, nextDays } from '../../src/lib/days';
 import { useTheme } from '../../src/theme/ThemeProvider';
 
 const SPORT_CHOICES = [{ value: 'all' as const, label: 'All sports' }, ...SPORT_OPTIONS.map((sport) => ({ value: sport, label: sportLabel(sport) }))];
+const TIME_CHOICES = HOUR_OPTIONS;
 const PRICE_CHOICES = PRICE_BAND_KEYS.map((key) => ({ value: key, label: PRICE_BANDS[key].label }));
 
 // DIS-1 and DIS-2: the courts near the player, nearest first, with a sport and a price filter.
@@ -23,7 +25,8 @@ export default function Courts() {
   const coords = state.status === 'ready' ? state.coords : null;
   const courts = useCourts(coords, filters);
   const items = useMemo(() => courts.data?.pages.flatMap((page) => page.items) ?? [], [courts.data]);
-  const filtered = filters.sport !== 'all' || filters.price !== 'any';
+  const filtered = isFiltered(filters);
+  const dayChoices = useMemo(() => [{ value: 'any', label: 'Any day' }, ...nextDays().map((d) => ({ value: d.date, label: d.label }))], []);
 
   const header = (
     <View className="gap-4 pb-2">
@@ -45,6 +48,8 @@ export default function Courts() {
         <View className="gap-3">
           <ChipRow accessibilityLabel="Sport" options={SPORT_CHOICES} value={filters.sport} onChange={(sport) => setFilters((f) => ({ ...f, sport }))} />
           <ChipRow<PriceBand> accessibilityLabel="Price" options={PRICE_CHOICES} value={filters.price} onChange={(price) => setFilters((f) => ({ ...f, price }))} />
+          <ChipRow accessibilityLabel="Day" options={dayChoices} value={filters.date} onChange={(date) => setFilters((f) => ({ ...f, date }))} />
+          {filters.date !== 'any' ? <ChipRow accessibilityLabel="Start time" options={TIME_CHOICES} value={filters.time} onChange={(time) => setFilters((f) => ({ ...f, time }))} /> : null}
         </View>
       ) : null}
     </View>
@@ -64,7 +69,7 @@ export default function Courts() {
       contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32 }}
       data={body ? [] : items}
       keyExtractor={(court) => court.id}
-      renderItem={({ item }) => <CourtCard court={item} onPress={() => router.push({ pathname: '/player/courts/[id]', params: { id: item.id } })} />}
+      renderItem={({ item }) => <CourtCard court={item} onPress={() => router.push({ pathname: '/player/courts/[id]', params: filters.date === 'any' ? { id: item.id } : { id: item.id, date: filters.date } })} />}
       ListHeaderComponent={header}
       ListEmptyComponent={
         body ?? (

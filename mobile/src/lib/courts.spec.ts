@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listCourtsQuerySchema } from '@rally/shared';
-import { type CourtsPage, NO_FILTERS, PAGE_SIZE, PRICE_BAND_KEYS, courtsQuery, nextOffset, priceRange, weekRows } from './courts';
+import { type CourtsPage, NO_FILTERS, PAGE_SIZE, PRICE_BAND_KEYS, courtsQuery, isFiltered, nextOffset, priceRange, weekRows } from './courts';
 
 const place = { lat: 12.97161, lng: 77.59461 };
 const page = (count: number, offset: number): CourtsPage => ({ items: Array.from({ length: count }, () => ({}) as never), limit: PAGE_SIZE, offset });
@@ -16,12 +16,19 @@ describe('courtsQuery', () => {
     expect(query.sport).toBeUndefined();
     expect(query.minPricePaise).toBeUndefined();
     expect(query.maxPricePaise).toBeUndefined();
+    expect(query.date).toBeUndefined();
+    expect(query.time).toBeUndefined();
+  });
+
+  it('sends the day and the time together, and only when a day is chosen', () => {
+    expect(courtsQuery(place, { ...NO_FILTERS, date: '2030-03-05', time: '07:00' }, 0)).toMatchObject({ date: '2030-03-05', time: '07:00' });
+    expect(courtsQuery(place, { ...NO_FILTERS, time: '07:00' }, 0).time).toBeUndefined();
   });
 
   it('turns the chosen sport and price band into the API fields', () => {
-    expect(courtsQuery(place, { sport: 'tennis', price: 'from500' }, 0)).toMatchObject({ sport: 'tennis', minPricePaise: 50_000, maxPricePaise: 100_000 });
-    expect(courtsQuery(place, { sport: 'all', price: 'under500' }, 0)).toMatchObject({ maxPricePaise: 50_000 });
-    expect(courtsQuery(place, { sport: 'all', price: 'over1000' }, 0).minPricePaise).toBe(100_000);
+    expect(courtsQuery(place, { ...NO_FILTERS, sport: 'tennis', price: 'from500' }, 0)).toMatchObject({ sport: 'tennis', minPricePaise: 50_000, maxPricePaise: 100_000 });
+    expect(courtsQuery(place, { ...NO_FILTERS, price: 'under500' }, 0)).toMatchObject({ maxPricePaise: 50_000 });
+    expect(courtsQuery(place, { ...NO_FILTERS, price: 'over1000' }, 0).minPricePaise).toBe(100_000);
   });
 
   it('asks for the page at the offset', () => {
@@ -31,10 +38,22 @@ describe('courtsQuery', () => {
   it('is accepted by the same schema the API checks it with, for every filter', () => {
     for (const price of PRICE_BAND_KEYS) {
       for (const sport of ['all', 'badminton', 'pickleball'] as const) {
-        const result = listCourtsQuerySchema.safeParse(courtsQuery(place, { sport, price }, 20));
-        expect(result.success, `${sport} ${price}`).toBe(true);
+        for (const date of ['any', '2030-03-05']) {
+          const result = listCourtsQuerySchema.safeParse(courtsQuery(place, { ...NO_FILTERS, sport, price, date }, 20));
+          expect(result.success, `${sport} ${price} ${date}`).toBe(true);
+        }
       }
     }
+  });
+});
+
+describe('isFiltered', () => {
+  it('is false for the defaults, and true once anything narrows the list', () => {
+    expect(isFiltered(NO_FILTERS)).toBe(false);
+    expect(isFiltered({ ...NO_FILTERS, time: '07:00' })).toBe(false);
+    expect(isFiltered({ ...NO_FILTERS, sport: 'tennis' })).toBe(true);
+    expect(isFiltered({ ...NO_FILTERS, price: 'under500' })).toBe(true);
+    expect(isFiltered({ ...NO_FILTERS, date: '2030-03-05' })).toBe(true);
   });
 });
 

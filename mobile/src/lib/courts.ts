@@ -1,4 +1,5 @@
 import { RULES, SPORTS, type Sport } from '@rally/shared';
+import { DEFAULT_TIME } from './days';
 import { formatRupees } from './format';
 
 // What the court list needs, apart from React Native: the shapes the API sends, the filters a player can choose, and how
@@ -32,8 +33,13 @@ export const PRICE_BANDS: Record<PriceBand, { label: string; minPricePaise?: num
 };
 export const PRICE_BAND_KEYS = Object.keys(PRICE_BANDS) as PriceBand[];
 
-export type CourtFilters = { sport: Sport | 'all'; price: PriceBand };
-export const NO_FILTERS: CourtFilters = { sport: 'all', price: 'any' };
+// `date` is "any" or a day ("2030-03-04"). With a day chosen, `time` is a slot start ("18:00") and only courts with a free slot
+// starting then are listed (the API takes the two together).
+export type CourtFilters = { sport: Sport | 'all'; price: PriceBand; date: 'any' | string; time: string };
+export const NO_FILTERS: CourtFilters = { sport: 'all', price: 'any', date: 'any', time: DEFAULT_TIME };
+
+// Whether anything narrows the list. The time alone does nothing until a day is chosen.
+export const isFiltered = (f: CourtFilters) => f.sport !== 'all' || f.price !== 'any' || f.date !== 'any';
 
 export const SPORT_LABELS: Record<Sport, string> = {
   badminton: 'Badminton',
@@ -58,6 +64,8 @@ export function courtsQuery(coords: Coords, filters: CourtFilters, offset: numbe
     sport: filters.sport === 'all' ? undefined : filters.sport,
     minPricePaise: band.minPricePaise,
     maxPricePaise: band.maxPricePaise,
+    date: filters.date === 'any' ? undefined : filters.date,
+    time: filters.date === 'any' ? undefined : filters.time,
     limit: PAGE_SIZE,
     offset,
   };

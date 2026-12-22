@@ -1,25 +1,40 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CourtGallery } from '../../../src/components/CourtGallery';
 import { DirectionsButton } from '../../../src/components/DirectionsButton';
-import { Badge, Card, ErrorView, Icon, LoadingView, Notice, Screen, Text } from '../../../src/components/ui';
+import { SlotGrid } from '../../../src/components/SlotGrid';
+import type { Sport } from '@rally/shared';
+import { Badge, Button, Card, ChipRow, EmptyView, ErrorView, Icon, LoadingView, Notice, Screen, Text } from '../../../src/components/ui';
 import { useCourt } from '../../../src/hooks/useCourt';
+import { useSlots } from '../../../src/hooks/useSlots';
+import { nextDays } from '../../../src/lib/days';
 import { priceRange, sportLabel, weekRows } from '../../../src/lib/courts';
+import { slotViews } from '../../../src/lib/slots';
 
 // DIS-3: everything a player wants to know about a court before choosing a time: photos, where it is, what it costs and when it
-// is open. Choosing a day and a slot comes in part 9c.
-export default function CourtDetails() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+// is open, then the day's slots to choose from. Booking a slot comes in part 9e.
+export default function CourtDetailsRoute() {
+  // `date` is set when the player filtered the list by a day, so the court opens on the day they were looking at.
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+  const focused = useIsFocused();
+  // A screen that is not a tab stays alive behind the one in front, with all its state. The content is therefore drawn only
+  // while the screen is in front, so each visit starts fresh: at the top, on today, with the court's first sport. The court
+  // itself stays in the query cache, so it appears at once.
+  return focused ? <CourtDetails id={id} requestedDate={date} /> : null;
+}
+
+function CourtDetails({ id, requestedDate }: { id: string; requestedDate?: string }) {
   const router = useRouter();
   const court = useCourt(id);
-  const focused = useIsFocused();
+  const days = useMemo(() => nextDays(), []);
+  const [date, setDate] = useState(days.find((d) => d.date === requestedDate)?.date ?? days[0]!.date);
+  const [pickedSport, setPickedSport] = useState<Sport>();
+  const sport = pickedSport ?? court.data?.sports[0];
+  const slots = useSlots(id, date);
 
   // Opened from a link there may be nothing behind this screen, so back falls through to the court list.
   const back = () => (router.canGoBack() ? router.back() : router.replace('/player'));
-
-  // A screen that is not a tab stays alive behind the one in front. Drawing nothing while it is out of sight means the next court
-  // opens at the top, not wherever the last one was scrolled to. The court itself stays in the query cache, so it appears at once.
-  if (!focused) return null;
 
   return (
     <Screen top>
@@ -52,6 +67,26 @@ export default function CourtDetails() {
           {court.data.requiresApproval ? <Notice tone="info" message="The owner approves each booking. You pay when they accept, and you are refunded if they decline." /> : null}
 
           <DirectionsButton lat={court.data.facility.location.lat} lng={court.data.facility.location.lng} />
+
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="heading">Choose a time</Text>
+              <Button title="Refresh" variant="ghost" icon="refresh-cw" onPress={() => void slots.refetch()} loading={slots.isRefetching} />
+            </View>
+            <ChipRow accessibilityLabel="Day" options={days.map((d) => ({ value: d.date, label: d.label }))} value={date} onChange={setDate} />
+            {court.data.sports.length > 1 && sport ? (
+              <ChipRow<Sport> accessibilityLabel="Sport" options={court.data.sports.map((s) => ({ value: s, label: sportLabel(s) }))} value={sport} onChange={setPickedSport} />
+            ) : null}
+            {slots.isPending ? <LoadingView label="Loading times" /> : null}
+            {slots.isError ? <ErrorView error={slots.error} onRetry={() => void slots.refetch()} /> : null}
+            {slots.data && sport ? (
+              slots.data.slots.length === 0 ? (
+                <EmptyView icon="clock" title="No times left" message="The court is closed or fully past for this day. Try another day." />
+              ) : (
+                <SlotGrid slots={slotViews(slots.data.slots, sport)} />
+              )
+            ) : null}
+          </View>
 
           {court.data.description ? (
             <View className="gap-2">

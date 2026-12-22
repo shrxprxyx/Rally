@@ -1,3 +1,4 @@
+import { type ElementRef, useEffect, useRef } from 'react';
 import { Pressable, ScrollView } from 'react-native';
 import { cx } from './cx';
 import { Text } from './Text';
@@ -17,8 +18,20 @@ export function ChipRow<T extends string>({
   onChange: (value: T) => void;
   accessibilityLabel: string;
 }) {
+  // The selected chip may start off screen (a default time of 6 pm in a row that begins at 6 am), so the row scrolls to it: when it
+  // first draws, and whenever the choice changes.
+  const scroll = useRef<ElementRef<typeof ScrollView>>(null);
+  const positions = useRef<Record<string, number>>({});
+  const latest = useRef(value);
+  latest.current = value;
+  const reveal = (x: number | undefined, animated: boolean) => {
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - 20), animated });
+  };
+  useEffect(() => reveal(positions.current[value], true), [value]);
+
   return (
     <ScrollView
+      ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="radiogroup"
@@ -36,6 +49,10 @@ export function ChipRow<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
+            onLayout={(e) => {
+              positions.current[option.value] = e.nativeEvent.layout.x;
+              if (option.value === latest.current) reveal(e.nativeEvent.layout.x, false);
+            }}
             className={cx('min-h-11 justify-center rounded-full border px-4', selected ? 'border-fg bg-brand-soft' : 'border-line bg-surface active:opacity-60')}
           >
             <Text variant="label" tone={selected ? 'default' : 'muted'}>

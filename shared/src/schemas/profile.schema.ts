@@ -10,6 +10,9 @@ import {
 
 export const roleSchema = z.enum(['player', 'court_owner']);
 
+// A person's display name. The messages are written to be shown as they are, under the field.
+export const nameSchema = z.string().trim().min(1, 'Enter your name').max(80, 'Use at most 80 characters');
+
 export const playerSportSchema = z.object({
   sport: sportSchema,
   skillLevel: skillLevelSchema,
@@ -24,7 +27,7 @@ export const availabilitySlotSchema = z
   .refine((s) => s.startTime < s.endTime, { message: 'startTime must be before endTime' });
 
 export const updateProfileSchema = z.object({
-  name: z.string().trim().min(1).max(80).optional(),
+  name: nameSchema.optional(),
   photoPath: z.string().max(255).optional(),
   homeLocation: z.object({ lat: latitudeSchema, lng: longitudeSchema }).optional(),
   sports: z

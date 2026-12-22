@@ -2,6 +2,7 @@ export * from './constants/rules';
 export * from './constants/sports';
 export * from './schemas/common';
 export * from './schemas/profile.schema';
+export * from './schemas/auth.schema';
 export * from './schemas/facility.schema';
 export * from './schemas/court.schema';
 export * from './schemas/booking.schema';

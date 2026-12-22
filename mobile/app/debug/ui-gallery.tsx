@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { ApiError } from '../src/lib/apiClient';
+import { ApiError } from '../../src/lib/apiClient';
 import {
   Badge,
   Button,
@@ -15,8 +15,8 @@ import {
   SegmentedControl,
   Text,
   type BadgeTone,
-} from '../src/components/ui';
-import { type Preference, useTheme } from '../src/theme/ThemeProvider';
+} from '../../src/components/ui';
+import { type Preference, useTheme } from '../../src/theme/ThemeProvider';
 
 // Part 8c: every UI kit component in every state, in both themes, to look at on a real device. Removed in 8f.
 const TONES: BadgeTone[] = ['neutral', 'success', 'warning', 'danger', 'info'];

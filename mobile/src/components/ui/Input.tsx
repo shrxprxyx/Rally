@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { type ElementRef, type Ref, useState } from 'react';
 import { Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cx } from './cx';
 import { Icon } from './Icon';
 import { Text } from './Text';
+
+// What a ref to an input points at: the thing with `focus()`, `blur()` and so on.
+export type InputHandle = ElementRef<typeof TextInput>;
 
 type Props = Omit<TextInputProps, 'style' | 'className' | 'accessibilityLabel' | 'accessibilityHint' | 'placeholderTextColor'> & {
   // Always shown above the field and read by the screen reader. A placeholder is not a label: it disappears when typing.
@@ -12,11 +15,13 @@ type Props = Omit<TextInputProps, 'style' | 'className' | 'accessibilityLabel' |
   error?: string;
   // Help that is useful before anything goes wrong, such as "At least 8 characters".
   hint?: string;
+  // Lets the screen move the cursor here, for example when Enter is pressed in the field above.
+  inputRef?: Ref<InputHandle>;
 };
 
 // A filled field with a clear outline, a brand-coloured outline while typing, and a red one when something is wrong.
 // A password field gets a show and hide button.
-export function Input({ label, error, hint, editable = true, secureTextEntry = false, onFocus, onBlur, ...rest }: Props) {
+export function Input({ label, error, hint, inputRef, editable = true, secureTextEntry = false, onFocus, onBlur, ...rest }: Props) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -33,6 +38,7 @@ export function Input({ label, error, hint, editable = true, secureTextEntry = f
       >
         <TextInput
           {...rest}
+          ref={inputRef}
           editable={editable}
           secureTextEntry={secureTextEntry && !revealed}
           onFocus={(event) => {

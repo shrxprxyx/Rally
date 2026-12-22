@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { useColorScheme, vars } from 'nativewind';
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import * as SystemUI from 'expo-system-ui';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { themes, type Scheme, type ThemeColors } from './tokens';
 
@@ -50,6 +51,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({ scheme, colors, preference, setPreference }),
     [scheme, colors, preference, setPreference],
   );
+
+  // The window behind the app, which shows between screens while they change. Without this it keeps the colour of the theme the app
+  // was opened in, which can flash the wrong colour in the other theme. (The gesture bar is the system's own and follows the theme
+  // at launch. It is only stale if the phone's theme is switched while the app is open.)
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.canvas);
+  }, [colors.canvas]);
 
   const navigationTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

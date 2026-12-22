@@ -17,7 +17,10 @@ type AuthValue = {
   profileError: unknown;
   signIn: (email: string, password: string) => Promise<void>;
   // `confirmEmail` is true when the account was made but the person must click a link before they can sign in.
-  signUp: (email: string, password: string) => Promise<{ confirmEmail: boolean }>;
+  signUp: (email: string, password: string, role: Role) => Promise<{ confirmEmail: boolean }>;
+  // The role chosen on the register screen, so profile setup can start with it. Lost if the app is closed, which is fine:
+  // setup asks for the role anyway.
+  pendingRole: Role | null;
   signOut: () => Promise<void>;
   // The first thing a new account does: choose Player or Court owner and give a name (ACC-2). The role cannot change afterwards.
   createProfile: (input: { role: Role; name: string }) => Promise<void>;
@@ -44,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [pendingRole, setPendingRole] = useState<Role | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -86,9 +90,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new AuthFailure(authErrorMessage(error));
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string) => {
+  const signUp = useCallback(async (email: string, password: string, role: Role) => {
     const result = await supabase.auth.signUp({ email: email.trim(), password }).catch((e: AuthErrorLike) => ({ error: e, data: null }));
     if (result.error) throw new AuthFailure(authErrorMessage(result.error));
+    setPendingRole(role);
     return { confirmEmail: !result.data?.session };
   }, []);
 
@@ -116,11 +121,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileError: profileQuery.error,
       signIn,
       signUp,
+      pendingRole,
       signOut,
       createProfile,
       retryProfile,
     }),
-    [status, session, profile, profileQuery.error, signIn, signUp, signOut, createProfile, retryProfile],
+    [status, session, profile, profileQuery.error, signIn, signUp, pendingRole, signOut, createProfile, retryProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

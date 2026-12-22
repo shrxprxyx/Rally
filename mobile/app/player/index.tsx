@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ const PRICE_CHOICES = PRICE_BAND_KEYS.map((key) => ({ value: key, label: PRICE_B
 export default function Courts() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { state, locate, setCity, setPlace } = useLocation();
   const [filters, setFilters] = useState<CourtFilters>(NO_FILTERS);
   const coords = state.status === 'ready' ? state.coords : null;
@@ -62,7 +64,7 @@ export default function Courts() {
       contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32 }}
       data={body ? [] : items}
       keyExtractor={(court) => court.id}
-      renderItem={({ item }) => <CourtCard court={item} />}
+      renderItem={({ item }) => <CourtCard court={item} onPress={() => router.push({ pathname: '/player/courts/[id]', params: { id: item.id } })} />}
       ListHeaderComponent={header}
       ListEmptyComponent={
         body ?? (

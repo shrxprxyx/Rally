@@ -7,7 +7,7 @@ export type TabDef = { name: string; title: string; icon: IconName };
 // The bottom tab bar for a role's home: the surface colour, a hairline on top, the selected tab in white and the rest grey.
 // The player and the owner differ only in their list of tabs, so both layouts pass theirs here. Each tab owns its own header
 // (most draw their own title inside the screen), so the navigator's header is off.
-export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
+export function RoleTabs({ tabs, hidden = [] }: { tabs: TabDef[]; hidden?: string[] }) {
   const { colors } = useTheme();
   return (
     <Tabs
@@ -25,6 +25,10 @@ export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
           name={name}
           options={{ title, tabBarIcon: ({ focused }) => <Icon name={icon} size={22} tone={focused ? 'fg' : 'fgMuted'} /> }}
         />
+      ))}
+      {/* Screens that belong to a tab but are not tabs themselves, such as a court's details. Opened by a link, not the bar. */}
+      {hidden.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
       ))}
     </Tabs>
   );

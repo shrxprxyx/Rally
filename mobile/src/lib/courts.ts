@@ -1,4 +1,5 @@
 import { RULES, SPORTS, type Sport } from '@rally/shared';
+import { formatRupees } from './format';
 
 // What the court list needs, apart from React Native: the shapes the API sends, the filters a player can choose, and how
 // they become a request. Plain TypeScript, so it is tested in Node (courts.spec.ts).
@@ -65,4 +66,40 @@ export function courtsQuery(coords: Coords, filters: CourtFilters, offset: numbe
 // Where the next page starts, or undefined when this one came back short, which means there is nothing more.
 export function nextOffset(page: CourtsPage): number | undefined {
   return page.items.length < page.limit ? undefined : page.offset + page.limit;
+}
+
+// GET /v1/courts/:id (see DiscoveryService.detail). Weekdays count from Sunday = 0, like the API, and times are "HH:MM".
+export type CourtHours = { weekday: number; opensAt: string; closesAt: string; slotMinutes: number };
+export type CourtDetail = {
+  id: string;
+  name: string;
+  description: string | null;
+  requiresApproval: boolean;
+  sports: Sport[];
+  facility: { id: string; name: string; address: string; description: string | null; location: { lat: number; lng: number } };
+  hours: CourtHours[];
+  images: { id: string; position: number; url: string }[];
+  priceSummary: { sport: Sport; fromPaise: number; toPaise: number }[];
+};
+
+// "06:00" -> "6:00 am", "13:30" -> "1:30 pm", "00:00" -> "12:00 am".
+function clockTime(time: string): string {
+  const hours = Number(time.slice(0, 2));
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${time.slice(3, 5)} ${hours < 12 ? 'am' : 'pm'}`;
+}
+
+const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// The week as seven rows, Monday first, for the details screen. A day with no hours row means the court is closed.
+export function weekRows(hours: CourtHours[]): { day: string; text: string; slotMinutes?: number }[] {
+  return WEEK_FROM_MONDAY.map((weekday) => {
+    const row = hours.find((h) => h.weekday === weekday);
+    return row ? { day: WEEKDAY_NAMES[weekday]!, text: `${clockTime(row.opensAt)} to ${clockTime(row.closesAt)}`, slotMinutes: row.slotMinutes } : { day: WEEKDAY_NAMES[weekday]!, text: 'Closed' };
+  });
+}
+
+// "₹350", or "₹350 to ₹500" when the price changes through the day or the week.
+export function priceRange(fromPaise: number, toPaise: number): string {
+  return fromPaise === toPaise ? formatRupees(fromPaise) : `${formatRupees(fromPaise)} to ${formatRupees(toPaise)}`;
 }

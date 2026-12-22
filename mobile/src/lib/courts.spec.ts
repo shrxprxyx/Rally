@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { listCourtsQuerySchema } from '@rally/shared';
-import { type CourtsPage, NO_FILTERS, PAGE_SIZE, PRICE_BAND_KEYS, courtsQuery, isFiltered, nextOffset, priceRange, weekRows } from './courts';
+import { NO_FILTERS, PAGE_SIZE, PRICE_BAND_KEYS, courtsQuery, isFiltered, priceRange, weekRows } from './courts';
 
 const place = { lat: 12.97161, lng: 77.59461 };
-const page = (count: number, offset: number): CourtsPage => ({ items: Array.from({ length: count }, () => ({}) as never), limit: PAGE_SIZE, offset });
 
 describe('courtsQuery', () => {
   it('rounds the place so that GPS drift does not change the query', () => {
@@ -54,18 +53,6 @@ describe('isFiltered', () => {
     expect(isFiltered({ ...NO_FILTERS, sport: 'tennis' })).toBe(true);
     expect(isFiltered({ ...NO_FILTERS, price: 'under500' })).toBe(true);
     expect(isFiltered({ ...NO_FILTERS, date: '2030-03-05' })).toBe(true);
-  });
-});
-
-describe('nextOffset', () => {
-  it('points at the next page when this one is full', () => {
-    expect(nextOffset(page(PAGE_SIZE, 0))).toBe(PAGE_SIZE);
-    expect(nextOffset(page(PAGE_SIZE, PAGE_SIZE))).toBe(PAGE_SIZE * 2);
-  });
-
-  it('stops when a page comes back short or empty', () => {
-    expect(nextOffset(page(PAGE_SIZE - 1, 0))).toBeUndefined();
-    expect(nextOffset(page(0, PAGE_SIZE))).toBeUndefined();
   });
 });
 

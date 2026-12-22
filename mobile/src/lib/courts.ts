@@ -71,11 +71,6 @@ export function courtsQuery(coords: Coords, filters: CourtFilters, offset: numbe
   };
 }
 
-// Where the next page starts, or undefined when this one came back short, which means there is nothing more.
-export function nextOffset(page: CourtsPage): number | undefined {
-  return page.items.length < page.limit ? undefined : page.offset + page.limit;
-}
-
 // GET /v1/courts/:id (see DiscoveryService.detail). Weekdays count from Sunday = 0, like the API, and times are "HH:MM".
 export type CourtHours = { weekday: number; opensAt: string; closesAt: string; slotMinutes: number };
 export type CourtDetail = {

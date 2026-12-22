@@ -19,19 +19,32 @@ export function ChipRow<T extends string>({
   accessibilityLabel: string;
 }) {
   // The selected chip may start off screen (a default time of 6 pm in a row that begins at 6 am), so the row scrolls to it: when it
-  // first draws, and whenever the choice changes.
+  // first draws, and whenever the choice changes. A chip that is already fully in view leaves the row where it is.
   const scroll = useRef<ElementRef<typeof ScrollView>>(null);
-  const positions = useRef<Record<string, number>>({});
+  const chips = useRef<Record<string, { x: number; width: number }>>({});
+  const viewport = useRef(0);
+  const offset = useRef(0);
   const latest = useRef(value);
   latest.current = value;
-  const reveal = (x: number | undefined, animated: boolean) => {
-    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - 20), animated });
+  const MARGIN = 20;
+  const reveal = (chip: { x: number; width: number } | undefined, animated: boolean) => {
+    if (!chip || viewport.current === 0) return;
+    if (chip.x < offset.current + MARGIN) scroll.current?.scrollTo({ x: Math.max(0, chip.x - MARGIN), animated });
+    else if (chip.x + chip.width > offset.current + viewport.current - MARGIN) scroll.current?.scrollTo({ x: chip.x + chip.width - viewport.current + MARGIN, animated });
   };
-  useEffect(() => reveal(positions.current[value], true), [value]);
+  useEffect(() => reveal(chips.current[value], true), [value]);
 
   return (
     <ScrollView
       ref={scroll}
+      onLayout={(e) => {
+        viewport.current = e.nativeEvent.layout.width;
+        reveal(chips.current[latest.current], false);
+      }}
+      onScroll={(e) => {
+        offset.current = e.nativeEvent.contentOffset.x;
+      }}
+      scrollEventThrottle={16}
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="radiogroup"
@@ -50,8 +63,8 @@ export function ChipRow<T extends string>({
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             onLayout={(e) => {
-              positions.current[option.value] = e.nativeEvent.layout.x;
-              if (option.value === latest.current) reveal(e.nativeEvent.layout.x, false);
+              chips.current[option.value] = { x: e.nativeEvent.layout.x, width: e.nativeEvent.layout.width };
+              if (option.value === latest.current) reveal(chips.current[option.value], false);
             }}
             className={cx('min-h-11 justify-center rounded-full border px-4', selected ? 'border-fg bg-brand-soft' : 'border-line bg-surface active:opacity-60')}
           >

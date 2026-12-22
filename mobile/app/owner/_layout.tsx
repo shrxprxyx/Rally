@@ -1,7 +1,11 @@
-import { Stack } from 'expo-router';
-import { useStackOptions } from '../../src/theme/navigation';
+import { RoleTabs, type TabDef } from '../../src/components/RoleTabs';
 
-// Becomes the tab layout in part 8f. Until then the home screen is the only screen.
+const tabs: TabDef[] = [
+  { name: 'index', title: 'Dashboard', icon: 'bar-chart-2' },
+  { name: 'bookings', title: 'Bookings', icon: 'calendar' },
+  { name: 'facilities', title: 'Facilities', icon: 'home' },
+];
+
 export default function Layout() {
-  return <Stack screenOptions={{ ...useStackOptions(), headerShown: false }} />;
+  return <RoleTabs tabs={tabs} />;
 }

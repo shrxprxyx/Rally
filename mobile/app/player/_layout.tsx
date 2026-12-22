@@ -1,7 +1,13 @@
-import { Stack } from 'expo-router';
-import { useStackOptions } from '../../src/theme/navigation';
+import { RoleTabs, type TabDef } from '../../src/components/RoleTabs';
 
-// Becomes the tab layout in part 8f. Until then the home screen is the only screen.
+// SRS section 11.4. Games arrive in Phase 2.
+const tabs: TabDef[] = [
+  { name: 'index', title: 'Courts', icon: 'map-pin' },
+  { name: 'bookings', title: 'Bookings', icon: 'calendar' },
+  { name: 'wallet', title: 'Wallet', icon: 'credit-card' },
+  { name: 'profile', title: 'Profile', icon: 'user' },
+];
+
 export default function Layout() {
-  return <Stack screenOptions={{ ...useStackOptions(), headerShown: false }} />;
+  return <RoleTabs tabs={tabs} />;
 }

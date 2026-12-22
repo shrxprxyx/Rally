@@ -1,38 +1,78 @@
-import { Text, TextInput, type TextInputProps, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, TextInput, type TextInputProps, View } from 'react-native';
+import { useTheme } from '../../theme/ThemeProvider';
 import { cx } from './cx';
+import { Icon } from './Icon';
+import { Text } from './Text';
 
-type Props = Omit<TextInputProps, 'style' | 'className' | 'accessibilityLabel' | 'accessibilityHint'> & {
+type Props = Omit<TextInputProps, 'style' | 'className' | 'accessibilityLabel' | 'accessibilityHint' | 'placeholderTextColor'> & {
   // Always shown above the field and read by the screen reader. A placeholder is not a label: it disappears when typing.
   label: string;
-  // What is wrong, in words the player can act on. Shown under the field in red and read after the label.
+  // What is wrong, in words the person can act on. Shown under the field in red and read after the label.
   error?: string;
   // Help that is useful before anything goes wrong, such as "At least 8 characters".
   hint?: string;
 };
 
-export function Input({ label, error, hint, editable = true, ...rest }: Props) {
+// A filled field with a clear outline, a brand-coloured outline while typing, and a red one when something is wrong.
+// A password field gets a show and hide button.
+export function Input({ label, error, hint, editable = true, secureTextEntry = false, onFocus, onBlur, ...rest }: Props) {
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const message = error ?? hint;
   return (
-    <View className="gap-1">
-      <Text className="text-sm font-medium text-slate-800">{label}</Text>
-      <TextInput
-        {...rest}
-        editable={editable}
-        accessibilityLabel={label}
-        accessibilityHint={error ?? hint}
-        accessibilityState={{ disabled: !editable }}
-        placeholderTextColor="#64748b"
+    <View className="gap-2">
+      <Text variant="label">{label}</Text>
+      <View
         className={cx(
-          'min-h-12 rounded-xl border bg-white px-4 py-3 text-base text-slate-900',
-          error ? 'border-red-600' : 'border-slate-400',
-          !editable && 'bg-slate-100 text-slate-500',
+          'min-h-[52px] flex-row items-center rounded-2xl border-[1.5px] bg-field pl-4 pr-2',
+          error ? 'border-danger' : focused ? 'border-brand' : 'border-line-strong',
+          !editable && 'opacity-60',
         )}
-      />
+      >
+        <TextInput
+          {...rest}
+          editable={editable}
+          secureTextEntry={secureTextEntry && !revealed}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          accessibilityLabel={label}
+          accessibilityHint={message}
+          accessibilityState={{ disabled: !editable }}
+          placeholderTextColor={colors.fgMuted}
+          selectionColor={colors.brand}
+          className="flex-1 py-3 font-sans text-[16px] leading-[22px] text-fg"
+        />
+        {secureTextEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            onPress={() => setRevealed((value) => !value)}
+            hitSlop={8}
+            className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+          >
+            <Icon name={revealed ? 'eye-off' : 'eye'} size={20} tone="fgMuted" />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-sm text-red-700">
-          {error}
-        </Text>
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite" className="flex-row items-center gap-1.5">
+          <Icon name="alert-circle" size={15} tone="danger" />
+          <Text variant="caption" tone="danger" className="flex-1">
+            {error}
+          </Text>
+        </View>
       ) : hint ? (
-        <Text className="text-sm text-slate-600">{hint}</Text>
+        <Text variant="caption" tone="muted">
+          {hint}
+        </Text>
       ) : null}
     </View>
   );

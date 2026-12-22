@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Card, Text } from './ui';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/apiClient';
 import { missingEnv, readEnv } from '../lib/env';
@@ -101,13 +101,17 @@ export function FoundationCheck() {
   }, []);
 
   return (
-    <View className="gap-1 rounded-xl bg-white p-4" testID="foundation-check">
-      <Text className="text-base font-semibold text-slate-900">Phase 1 libraries</Text>
-      {rows === null ? <Text className="text-slate-500">Checking...</Text> : rows.map((r) => (
-        <Text key={r.label} className={r.result.startsWith('OK') ? 'text-emerald-700' : 'text-red-600'}>
-          {r.label}: {r.result}
-        </Text>
-      ))}
-    </View>
+    <Card testID="foundation-check">
+      <Text variant="heading">Phase 1 libraries</Text>
+      {rows === null ? (
+        <Text tone="muted">Checking...</Text>
+      ) : (
+        rows.map((r) => (
+          <Text key={r.label} variant="caption" tone={r.result.startsWith('OK') ? 'brand' : 'danger'}>
+            {r.label}: {r.result}
+          </Text>
+        ))
+      )}
+    </Card>
   );
 }

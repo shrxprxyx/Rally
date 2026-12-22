@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
-import { Button, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, Text } from '../src/components/ui';
 
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();

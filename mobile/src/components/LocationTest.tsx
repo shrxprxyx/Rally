@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { Button, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Button, Text } from './ui';
 
 export function LocationTest() {
   const [text, setText] = useState('No location yet');

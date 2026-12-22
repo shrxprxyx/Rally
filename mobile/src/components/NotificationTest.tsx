@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { useState } from 'react';
-import { Button, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Button, Text } from './ui';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

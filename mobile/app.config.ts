@@ -15,13 +15,24 @@ if (fs.existsSync(rootEnvFile)) {
 // google-services.json comes from Firebase and is never committed.
 const googleServicesFile = './google-services.json';
 
+// Fonts are embedded in the app at build time, so text and icons are drawn on the first frame. The name a font is used by in
+// the app is its file name without ".ttf": Inter_400Regular, Feather and so on (see tailwind.config.js).
+const fontFile = (file: string) => require.resolve(file);
+const fonts = [
+  '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf',
+  '@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf',
+  '@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf',
+  '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf',
+  '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf',
+].map(fontFile);
+
 const config: ExpoConfig = {
   name: 'Rally',
   slug: 'rally',
   version: '0.0.1',
   orientation: 'portrait',
   scheme: 'rally',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   android: {
     package: 'com.rally.app',
@@ -37,6 +48,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-status-bar',
+    ['expo-font', { fonts }],
     ['expo-camera', { cameraPermission: 'Rally scans court QR codes to check you in.' }],
     ['expo-location', { locationWhenInUsePermission: 'Rally uses your location to find nearby courts.' }],
     'expo-notifications',

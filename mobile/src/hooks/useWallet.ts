@@ -25,7 +25,9 @@ export function useTopUp() {
     mutationFn: (amountPaise: number) => api.post<{ simulated: true; balancePaise: number }>('/me/wallet/top-up', { amountPaise }, { idempotencyKey: keys.keyFor(`top-up ${amountPaise}`) }),
     onSuccess: () => {
       keys.release();
-      return queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      // Loaded again in the background. Returning it would keep the button spinning until it is done, and on a bad connection
+      // that is a long time for money that has already been added.
+      void queryClient.invalidateQueries({ queryKey: ['wallet'] });
     },
   });
 }

@@ -15,6 +15,9 @@ export default function Phase0Screen() {
       <FoundationCheck />
       <LocationTest />
       <DirectionsTest />
+      <Link href="/ui-gallery" className="rounded-xl bg-white p-4 text-base font-semibold text-blue-600">
+        UI kit gallery
+      </Link>
       <Link href="/scan" className="rounded-xl bg-white p-4 text-base font-semibold text-blue-600">
         Scan a QR code
       </Link>

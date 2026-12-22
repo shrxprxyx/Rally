@@ -1,6 +1,7 @@
 import { ActivityIndicator, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ApiError } from '../../lib/apiClient';
+import { userMessage } from '../../lib/errors';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -58,8 +59,7 @@ export function EmptyView({ title, message, icon = 'inbox', actionLabel, onActio
   );
 }
 
-// An ApiError already carries a message written for the person. Anything else is a bug, and gets a plain sentence.
-export const errorMessage = (error: unknown) => (error instanceof ApiError ? error.message : 'Something went wrong. Please try again.');
+export const errorMessage = userMessage;
 
 export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const offline = error instanceof ApiError && error.kind === 'network';

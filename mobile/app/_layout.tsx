@@ -1,6 +1,9 @@
 import '../global.css';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { queryClient } from '../src/lib/queryClient';
+import { AuthProvider } from '../src/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 
 // The navigation stack in the current theme: a header with no shadow, in the screen colour, with the title in Inter.
@@ -26,8 +29,12 @@ function ThemedStack() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <ThemedStack />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <ThemedStack />
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }

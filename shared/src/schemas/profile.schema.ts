@@ -34,6 +34,15 @@ export const updateProfileSchema = z.object({
   availability: z.array(availabilitySlotSchema).optional(),
 });
 
+// What GET /v1/me and PATCH /v1/me return. The home location is never part of it (NFR-10).
+export const profileSchema = z.object({
+  id: z.uuid(),
+  role: roleSchema,
+  name: z.string(),
+  photoPath: z.string().nullable(),
+  sports: z.array(playerSportSchema),
+});
+
 // Body of PATCH /v1/me. The first call creates the profile and must carry `role` and `name` (ACC-2).
 // The role can never change after that. Availability arrives with the game-finding phase, so it is not accepted yet.
 export const updateMeSchema = updateProfileSchema
@@ -44,3 +53,4 @@ export const updateMeSchema = updateProfileSchema
 export type Role = z.infer<typeof roleSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+export type Profile = z.infer<typeof profileSchema>;

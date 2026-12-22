@@ -23,6 +23,12 @@ export default function Phase0Screen() {
           <Text tone="muted">Every component, in both themes</Text>
         </Card>
       </Link>
+      <Link href="/auth-debug" asChild>
+        <Card onPress={() => undefined} accessibilityLabel="Open the account check">
+          <Text variant="heading">Account</Text>
+          <Text tone="muted">Sign in, sign up and profile check</Text>
+        </Card>
+      </Link>
       <Link href="/scan" asChild>
         <Card onPress={() => undefined} accessibilityLabel="Scan a QR code">
           <Text variant="heading">Scan a QR code</Text>

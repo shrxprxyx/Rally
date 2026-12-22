@@ -1,28 +1,30 @@
-// The app's colours, in one place, for both themes. Values are from Radix Colors (MIT), whose light and dark scales are
-// designed as pairs: "sage" for neutrals (a grey with a hint of green), "jade" for the brand, and red, amber and blue for status.
-// Screens never use these hex values. They use the names (bg-surface, text-fg, border-line), and the theme picks the value.
+// The app's colours. Rally is dark only: near-black surfaces, neutral greys, a white primary action, and colour kept for
+// meaning (success, warning, danger, info). Screens never use these hex values. They use the names (bg-surface, text-fg,
+// border-line), so changing the look means changing this file.
 
 export type ThemeColors = {
   // Surfaces, from the back of the screen to the front.
   canvas: string; // behind everything
   surface: string; // cards, sheets, the tab bar
-  field: string; // the fill of inputs and pressed rows
+  field: string; // the fill of inputs and search boxes
   // Lines.
   line: string; // hairline borders and dividers
-  lineStrong: string; // the outline of an input, which must stay visible
+  lineStrong: string; // the outline of an input
   // Text.
   fg: string; // main text
   fgMuted: string; // secondary text, hints, placeholders
-  // The brand.
-  brand: string; // the fill of the main button, and selected states
-  onBrand: string; // text and icons on the brand fill
-  brandSoft: string; // a light wash of the brand, for badges and highlights
-  brandSoftFg: string; // text on that wash
+  // The primary action is white on dark, not a colour.
+  brand: string; // the fill of the main button
+  onBrand: string; // text and icons on it
+  brandSoft: string; // a raised neutral: the selected choice, an icon's disc
+  brandSoftFg: string; // text on it
   // Status. Each has a solid (for buttons) and a soft wash with its text (for badges and messages).
   danger: string;
   onDanger: string;
   dangerSoft: string;
   dangerSoftFg: string;
+  successSoft: string;
+  successSoftFg: string;
   warningSoft: string;
   warningSoftFg: string;
   infoSoft: string;
@@ -31,55 +33,28 @@ export type ThemeColors = {
   neutralSoftFg: string;
 };
 
-export const light: ThemeColors = {
-  canvas: '#f7f9f8',
-  surface: '#ffffff',
-  field: '#eef1f0',
-  line: '#dfe2e0',
-  lineStrong: '#7c8481',
-  fg: '#1a211e',
-  fgMuted: '#5f6563',
-  brand: '#1f7e64',
-  onBrand: '#ffffff',
-  brandSoft: '#e6f7ed',
-  brandSoftFg: '#1c6f58',
-  danger: '#ce2c31',
-  onDanger: '#ffffff',
-  dangerSoft: '#feebec',
-  dangerSoftFg: '#b7262b',
-  warningSoft: '#fff7c2',
-  warningSoftFg: '#8a5200',
-  infoSoft: '#e6f4fe',
-  infoSoftFg: '#0b63b4',
-  neutralSoft: '#eef1f0',
-  neutralSoftFg: '#3f4643',
-};
-
-// Dark is not light turned upside down: surfaces are dark grey, not black, and rise by getting lighter, and the accents are
-// softened so they do not glare on a dark background.
-export const dark: ThemeColors = {
-  canvas: '#101211',
-  surface: '#171918',
-  field: '#202221',
-  line: '#2e3130',
-  lineStrong: '#717d79',
-  fg: '#eceeed',
-  fgMuted: '#adb5b2',
-  brand: '#27b08b',
-  onBrand: '#07110e',
-  brandSoft: '#0f2e22',
-  brandSoftFg: '#4fe0b6',
-  danger: '#ec5d5e',
-  onDanger: '#190b0b',
+export const colors: ThemeColors = {
+  canvas: '#0a0a0a',
+  surface: '#141414',
+  field: '#111111',
+  line: '#262626',
+  lineStrong: '#474747',
+  fg: '#fafafa',
+  fgMuted: '#a1a1a1',
+  brand: '#fafafa',
+  onBrand: '#0a0a0a',
+  brandSoft: '#262626',
+  brandSoftFg: '#fafafa',
+  danger: '#ef4444',
+  onDanger: '#0a0a0a',
   dangerSoft: '#3b1219',
   dangerSoftFg: '#ff9592',
+  successSoft: '#0f2e22',
+  successSoftFg: '#4fe0b6',
   warningSoft: '#302008',
   warningSoftFg: '#ffca16',
   infoSoft: '#0d2847',
   infoSoftFg: '#70b8ff',
-  neutralSoft: '#272a29',
-  neutralSoftFg: '#c9d0cd',
+  neutralSoft: '#262626',
+  neutralSoftFg: '#d4d4d4',
 };
-
-export const themes = { light, dark } as const;
-export type Scheme = keyof typeof themes;

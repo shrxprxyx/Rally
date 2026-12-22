@@ -8,11 +8,13 @@ type Props = {
   top?: boolean;
   // A screen that scrolls (the default), or a fixed layout that fills the screen.
   scroll?: boolean;
+  // Centres the content vertically when it is shorter than the screen, like the sign-in screen. Long content just scrolls.
+  centered?: boolean;
   testID?: string;
 };
 
 // The frame every screen sits in: the screen background, 20 dp of side padding, and room for the gesture bar at the bottom.
-export function Screen({ children, top = false, scroll = true, testID }: Props) {
+export function Screen({ children, top = false, scroll = true, centered = false, testID }: Props) {
   const insets = useSafeAreaInsets();
   const padding = { paddingTop: (top ? insets.top : 0) + 16, paddingBottom: insets.bottom + 32 };
   if (!scroll) {
@@ -23,7 +25,13 @@ export function Screen({ children, top = false, scroll = true, testID }: Props) 
     );
   }
   return (
-    <ScrollView testID={testID} className="flex-1 bg-canvas" contentContainerClassName="gap-6 px-5" contentContainerStyle={padding} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      testID={testID}
+      className="flex-1 bg-canvas"
+      contentContainerClassName="gap-6 px-5"
+      contentContainerStyle={[padding, centered && { flexGrow: 1, justifyContent: 'center' }]}
+      keyboardShouldPersistTaps="handled"
+    >
       {children}
     </ScrollView>
   );

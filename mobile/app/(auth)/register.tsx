@@ -2,6 +2,8 @@ import { type Role, registerSchema } from '@rally/shared';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { LinkLine } from '../../src/components/InlineLink';
+import { Wordmark } from '../../src/components/Wordmark';
 import { Button, Input, type InputHandle, Notice, Screen, SegmentedControl, Text } from '../../src/components/ui';
 import { userMessage } from '../../src/lib/errors';
 import { type FieldErrors, validate } from '../../src/lib/forms';
@@ -39,12 +41,12 @@ export default function Register() {
   }
 
   return (
-    <Screen top>
-      <View className="gap-2 pt-6">
-        <Text variant="display">Create your account</Text>
-        <Text tone="muted" className="text-[17px] leading-[26px]">
-          It takes a minute.
-        </Text>
+    <Screen top centered>
+      <Wordmark />
+
+      <View className="gap-2 pt-4">
+        <Text variant="hero">Create your account</Text>
+        <Text tone="muted">Join Rally to book courts and play</Text>
       </View>
 
       <View className="gap-5">
@@ -57,6 +59,8 @@ export default function Register() {
         </View>
         <Input
           label="Email"
+          icon="mail"
+          placeholder="you@example.com"
           value={email}
           onChangeText={setEmail}
           error={errors.email}
@@ -71,11 +75,12 @@ export default function Register() {
         />
         <Input
           label="Password"
+          icon="lock"
+          placeholder="At least 8 characters"
           inputRef={passwordRef}
           value={password}
           onChangeText={setPassword}
           error={errors.password}
-          hint="At least 8 characters"
           secureTextEntry
           autoCapitalize="none"
           autoComplete="new-password"
@@ -88,10 +93,9 @@ export default function Register() {
         <Button title="Create account" loading={busy} onPress={submit} />
       </View>
 
-      <View className="items-center gap-1">
-        <Text tone="muted">Already have an account?</Text>
-        <Button title="Sign in" variant="ghost" onPress={() => router.replace('/login')} />
-      </View>
+      <LinkLine action="Sign in" onPress={() => router.replace('/login')}>
+        Already have an account?
+      </LinkLine>
     </Screen>
   );
 }

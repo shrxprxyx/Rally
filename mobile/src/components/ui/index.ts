@@ -1,3 +1,4 @@
+export { Avatar } from './Avatar';
 export { Badge, type BadgeTone } from './Badge';
 export { Button } from './Button';
 export { Card } from './Card';
@@ -6,5 +7,6 @@ export { Input, type InputHandle } from './Input';
 export { Notice } from './Notice';
 export { Screen } from './Screen';
 export { SegmentedControl } from './SegmentedControl';
+export { StatCard } from './StatCard';
 export { EmptyView, ErrorView, LoadingView, errorMessage } from './State';
 export { Text, type TextTone, type TextVariant } from './Text';

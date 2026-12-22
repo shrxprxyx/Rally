@@ -1,6 +1,7 @@
 import { type Role, profileSetupSchema } from '@rally/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Wordmark } from '../src/components/Wordmark';
 import { Button, Input, Notice, Screen, SegmentedControl, Text } from '../src/components/ui';
 import { userMessage } from '../src/lib/errors';
 import { type FieldErrors, validate } from '../src/lib/forms';
@@ -34,12 +35,12 @@ export default function ProfileSetup() {
   }
 
   return (
-    <Screen top>
-      <View className="gap-2 pt-6">
-        <Text variant="display">Set up your profile</Text>
-        <Text tone="muted" className="text-[17px] leading-[26px]">
-          Almost there. Tell us who you are.
-        </Text>
+    <Screen top centered>
+      <Wordmark />
+
+      <View className="gap-2 pt-4">
+        <Text variant="hero">Set up your profile</Text>
+        <Text tone="muted">Almost there. Tell us who you are.</Text>
         {email ? (
           <Text variant="caption" tone="muted" numberOfLines={1} ellipsizeMode="middle">
             Signed in as {email}
@@ -48,7 +49,19 @@ export default function ProfileSetup() {
       </View>
 
       <View className="gap-5">
-        <Input label="Your name" value={name} onChangeText={setName} error={errors.name} autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="go" onSubmitEditing={submit} />
+        <Input
+          label="Your name"
+          icon="user"
+          placeholder="Asha Nair"
+          value={name}
+          onChangeText={setName}
+          error={errors.name}
+          autoComplete="name"
+          textContentType="name"
+          autoCapitalize="words"
+          returnKeyType="go"
+          onSubmitEditing={submit}
+        />
         <View className="gap-3">
           <Text variant="label">I am a</Text>
           <SegmentedControl<Role> accessibilityLabel="I am a" value={role} onChange={setRole} options={ROLE_OPTIONS} />

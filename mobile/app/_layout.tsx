@@ -7,7 +7,7 @@ import { queryClient } from '../src/lib/queryClient';
 import { routeFor } from '../src/lib/routes';
 import { AuthProvider, useAuth } from '../src/providers/AuthProvider';
 import { useStackOptions } from '../src/theme/navigation';
-import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
+import { ThemeProvider } from '../src/theme/ThemeProvider';
 
 // Who can see what. Each screen group is open only while the app is in the matching state, so a person can never reach a
 // screen that is not for them, not even through a link. When the state changes (signing in, signing out, finishing setup),
@@ -19,7 +19,6 @@ import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 //   ready         the player's or the owner's home
 // The `debug` screens are always open: they are the Phase 0 checks, reached by a long press on the wordmark on the login screen.
 function Routes() {
-  const { scheme } = useTheme();
   const { status, role } = useAuth();
   const options = useStackOptions();
   const router = useRouter();
@@ -62,7 +61,7 @@ function Routes() {
         </Stack.Protected>
         <Stack.Screen name="debug" />
       </Stack>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </>
   );
 }

@@ -14,9 +14,8 @@ type Props = {
   testID?: string;
 };
 
-// A raised surface: the card colour with a hairline border, and no shadow. On a dark screen a shadow does nothing,
-// and a border works the same in both themes.
-const BASE = 'rounded-3xl border border-line bg-surface';
+// A raised panel: the card colour with a hairline border, and no shadow, because a shadow does nothing on a dark screen.
+const BASE = 'rounded-[20px] border border-line bg-surface';
 
 export function Card({ children, onPress, accessibilityLabel, padded = true, className, testID }: Props) {
   const base = cx(BASE, padded && 'gap-2 p-5');

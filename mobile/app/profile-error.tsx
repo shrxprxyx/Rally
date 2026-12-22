@@ -9,7 +9,7 @@ export default function ProfileError() {
   const { profileError, retryProfile, signOut } = useAuth();
   return (
     <Screen top scroll={false}>
-      <View className="pt-10">
+      <View className="pt-4">
         <Wordmark />
       </View>
       <ErrorView error={profileError} onRetry={retryProfile} />

@@ -2,6 +2,7 @@ import { signInSchema } from '@rally/shared';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { LinkLine } from '../../src/components/InlineLink';
 import { Wordmark } from '../../src/components/Wordmark';
 import { Button, Input, type InputHandle, Notice, Screen, Text } from '../../src/components/ui';
 import { type FieldErrors, validate } from '../../src/lib/forms';
@@ -35,17 +36,19 @@ export default function Login() {
   }
 
   return (
-    <Screen top>
-      <View className="gap-3 pt-10">
-        <Wordmark onLongPress={() => router.push('/debug')} />
-        <Text tone="muted" className="text-[17px] leading-[26px]">
-          Book a court. Find a game.
-        </Text>
+    <Screen top centered>
+      <Wordmark onLongPress={() => router.push('/debug')} />
+
+      <View className="gap-2 pt-4">
+        <Text variant="hero">Welcome back</Text>
+        <Text tone="muted">Sign in to your Rally account</Text>
       </View>
 
-      <View className="gap-4">
+      <View className="gap-5">
         <Input
           label="Email"
+          icon="mail"
+          placeholder="you@example.com"
           value={email}
           onChangeText={setEmail}
           error={errors.email}
@@ -60,6 +63,8 @@ export default function Login() {
         />
         <Input
           label="Password"
+          icon="lock"
+          placeholder="Enter your password"
           inputRef={passwordRef}
           value={password}
           onChangeText={setPassword}
@@ -75,10 +80,9 @@ export default function Login() {
         <Button title="Sign in" loading={busy} onPress={submit} />
       </View>
 
-      <View className="items-center gap-1">
-        <Text tone="muted">New to Rally?</Text>
-        <Button title="Create an account" variant="ghost" onPress={() => router.push('/register')} />
-      </View>
+      <LinkLine action="Create one" onPress={() => router.push('/register')}>
+        Don&apos;t have an account?
+      </LinkLine>
     </Screen>
   );
 }

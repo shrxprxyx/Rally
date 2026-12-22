@@ -9,7 +9,7 @@ import { Text } from './Text';
 // What to show while a list or screen is loading, has nothing to show, or failed. Every screen that reads from the API
 // uses these three, so a slow, empty or broken screen looks the same everywhere.
 
-function Medallion({ icon, tone }: { icon: IconName; tone: 'brand' | 'danger' }) {
+function Medallion({ icon, tone }: { icon: IconName; tone: 'neutral' | 'danger' }) {
   return (
     <View className={`h-14 w-14 items-center justify-center rounded-full ${tone === 'danger' ? 'bg-danger-soft' : 'bg-brand-soft'}`}>
       <Icon name={icon} size={24} tone={tone === 'danger' ? 'dangerSoftFg' : 'brandSoftFg'} />
@@ -21,7 +21,7 @@ export function LoadingView({ label = 'Loading' }: { label?: string }) {
   const { colors } = useTheme();
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityLiveRegion="polite" className="items-center gap-3 px-6 py-10">
-      <ActivityIndicator size="large" color={colors.brand} />
+      <ActivityIndicator size="large" color={colors.fg} />
       <Text variant="label" tone="muted">
         {label}
       </Text>
@@ -41,7 +41,7 @@ type EmptyProps = {
 export function EmptyView({ title, message, icon = 'inbox', actionLabel, onAction }: EmptyProps) {
   return (
     <View className="items-center gap-3 px-6 py-10">
-      <Medallion icon={icon} tone="brand" />
+      <Medallion icon={icon} tone="neutral" />
       <Text variant="heading" className="text-center">
         {title}
       </Text>

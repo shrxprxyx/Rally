@@ -23,6 +23,7 @@ const fonts = [
   '@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf',
   '@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf',
   '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf',
+  '@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf',
   '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf',
 ].map(fontFile);
 
@@ -32,12 +33,14 @@ const config: ExpoConfig = {
   version: '0.0.1',
   orientation: 'portrait',
   scheme: 'rally',
-  userInterfaceStyle: 'automatic',
+  // Rally is dark only. 'dark' also makes the Android window, splash and system bars start dark.
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#0a0a0a',
   icon: './assets/icon.png',
   android: {
     package: 'com.rally.app',
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#0a0a0a',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -48,6 +51,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-status-bar',
+    // A plain dark splash: the first screen after it is the loading screen with the wordmark.
+    ['expo-splash-screen', { backgroundColor: '#0a0a0a' }],
     ['expo-font', { fonts }],
     ['expo-camera', { cameraPermission: 'Rally scans court QR codes to check you in.' }],
     ['expo-location', { locationWhenInUsePermission: 'Rally uses your location to find nearby courts.' }],

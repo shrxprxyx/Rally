@@ -2,7 +2,7 @@ import { type ElementRef, type Ref, useState } from 'react';
 import { Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { cx } from './cx';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
 // What a ref to an input points at: the thing with `focus()`, `blur()` and so on.
@@ -15,13 +15,15 @@ type Props = Omit<TextInputProps, 'style' | 'className' | 'accessibilityLabel' |
   error?: string;
   // Help that is useful before anything goes wrong, such as "At least 8 characters".
   hint?: string;
+  // A small icon at the start of the field, such as a letter for an email.
+  icon?: IconName;
   // Lets the screen move the cursor here, for example when Enter is pressed in the field above.
   inputRef?: Ref<InputHandle>;
 };
 
-// A filled field with a clear outline, a brand-coloured outline while typing, and a red one when something is wrong.
-// A password field gets a show and hide button.
-export function Input({ label, error, hint, inputRef, editable = true, secureTextEntry = false, onFocus, onBlur, ...rest }: Props) {
+// A dark field with a thin grey outline that turns white while typing and red when something is wrong. A password field
+// gets a show and hide button.
+export function Input({ label, error, hint, icon, inputRef, editable = true, secureTextEntry = false, onFocus, onBlur, ...rest }: Props) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -31,11 +33,12 @@ export function Input({ label, error, hint, inputRef, editable = true, secureTex
       <Text variant="label">{label}</Text>
       <View
         className={cx(
-          'min-h-[52px] flex-row items-center rounded-2xl border-[1.5px] bg-field pl-4 pr-2',
-          error ? 'border-danger' : focused ? 'border-brand' : 'border-line-strong',
+          'min-h-[52px] flex-row items-center gap-3 rounded-[14px] border-[1.5px] bg-field pl-4 pr-2',
+          error ? 'border-danger' : focused ? 'border-fg' : 'border-line-strong',
           !editable && 'opacity-60',
         )}
       >
+        {icon ? <Icon name={icon} size={18} tone="fgMuted" /> : null}
         <TextInput
           {...rest}
           ref={inputRef}
@@ -53,7 +56,7 @@ export function Input({ label, error, hint, inputRef, editable = true, secureTex
           accessibilityHint={message}
           accessibilityState={{ disabled: !editable }}
           placeholderTextColor={colors.fgMuted}
-          selectionColor={colors.brand}
+          selectionColor={colors.fg}
           className="flex-1 py-3 font-sans text-[16px] leading-[22px] text-fg"
         />
         {secureTextEntry ? (
@@ -64,7 +67,7 @@ export function Input({ label, error, hint, inputRef, editable = true, secureTex
             hitSlop={8}
             className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
           >
-            <Icon name={revealed ? 'eye-off' : 'eye'} size={20} tone="fgMuted" />
+            <Icon name={revealed ? 'eye-off' : 'eye'} size={19} tone="fgMuted" />
           </Pressable>
         ) : null}
       </View>

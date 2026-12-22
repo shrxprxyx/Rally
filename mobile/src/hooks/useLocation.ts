@@ -1,0 +1,70 @@
+import * as Location from 'expo-location';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Coords } from '../lib/courts';
+import type { City } from '../lib/places';
+
+// Where the player is, for ordering courts by distance. The device location when it is allowed. When it is not (denied,
+// or location is switched off), the player names a place instead, so there is never a dead end. The place is kept for as long
+// as the app runs. Saving a home location for good comes with the profile (part 9g).
+export type LocationState =
+  | { status: 'locating' }
+  | { status: 'ready'; coords: Coords; source: 'device' | 'place'; label?: string }
+  | { status: 'needsPlace'; reason: 'denied' | 'unavailable' };
+
+// A last known position up to ten minutes old is plenty for sorting courts, and it answers at once.
+const MAX_AGE_MS = 10 * 60_000;
+
+async function readDevice(): Promise<{ coords: Coords } | { reason: 'denied' | 'unavailable' }> {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status !== 'granted') return { reason: 'denied' };
+  try {
+    const position = (await Location.getLastKnownPositionAsync({ maxAge: MAX_AGE_MS })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    return { coords: { lat: position.coords.latitude, lng: position.coords.longitude } };
+  } catch {
+    // Allowed, but the phone cannot say: location services are off, or there is no fix.
+    return { reason: 'unavailable' };
+  }
+}
+
+export function useLocation() {
+  const [state, setState] = useState<LocationState>({ status: 'locating' });
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const locate = useCallback(async () => {
+    setState({ status: 'locating' });
+    const found = await readDevice();
+    if (!mounted.current) return;
+    setState('coords' in found ? { status: 'ready', coords: found.coords, source: 'device' } : { status: 'needsPlace', reason: found.reason });
+  }, []);
+
+  useEffect(() => {
+    void locate();
+  }, [locate]);
+
+  const setCity = useCallback((city: City) => {
+    setState({ status: 'ready', coords: { lat: city.lat, lng: city.lng }, source: 'place', label: city.name });
+  }, []);
+
+  // Looks up a typed place. Returns a message to show when it cannot be found, or null when the place was accepted.
+  const setPlace = useCallback(async (text: string): Promise<string | null> => {
+    const query = text.trim();
+    if (query.length < 2) return 'Type a city or an area.';
+    try {
+      const [match] = await Location.geocodeAsync(query);
+      if (!match) return "We couldn't find that place. Try a city or an area name.";
+      if (mounted.current) setState({ status: 'ready', coords: { lat: match.latitude, lng: match.longitude }, source: 'place', label: query });
+      return null;
+    } catch {
+      // Android's place search needs a service some phones lack, so a failure here is no sign of a bad connection.
+      return "Place search isn't working on this phone. Pick a city from the list instead.";
+    }
+  }, []);
+
+  return { state, locate, setCity, setPlace };
+}

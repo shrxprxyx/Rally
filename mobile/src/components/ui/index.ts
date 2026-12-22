@@ -2,6 +2,7 @@ export { Avatar } from './Avatar';
 export { Badge, type BadgeTone } from './Badge';
 export { Button } from './Button';
 export { Card } from './Card';
+export { ChipRow } from './ChipRow';
 export { Icon, type IconName, type IconTone } from './Icon';
 export { Input, type InputHandle } from './Input';
 export { Notice } from './Notice';

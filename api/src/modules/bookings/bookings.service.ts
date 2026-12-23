@@ -1,10 +1,9 @@
 import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { CreateBookingInput, Pagination } from '@rally/shared';
+import { type CreateBookingInput, type Pagination, refundAmount } from '@rally/shared';
 import { EXCLUSION_VIOLATION, pgErrorCode } from '../../db/pg-errors.js';
 import { priceForSlot } from '../courts/pricing.service.js';
 import { InsufficientBalanceError, applyEntry, refundKey } from '../wallet/ledger.js';
 import { BookingsRepository } from './bookings.repository.js';
-import { refundAmount } from './refund-policy.js';
 import { checkSlot, localParts } from './slot-rules.js';
 
 @Injectable()

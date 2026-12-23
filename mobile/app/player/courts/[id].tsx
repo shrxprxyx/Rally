@@ -153,8 +153,9 @@ function CourtDetails({ id, requestedDate }: { id: string; requestedDate?: strin
             router.push('/player/wallet');
           }}
           onViewBookings={() => {
+            const bookingId = book.data?.id;
             closeSheet();
-            router.push('/player/bookings');
+            router.push(bookingId ? { pathname: '/player/bookings/[id]', params: { id: bookingId } } : '/player/bookings');
           }}
         />
       ) : null}

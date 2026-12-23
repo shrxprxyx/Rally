@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refundAmount } from './refund-policy.js';
+import { refundAmount } from '@rally/shared';
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;

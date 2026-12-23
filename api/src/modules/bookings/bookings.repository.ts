@@ -20,6 +20,9 @@ const bookingColumns = {
   createdAt: bookings.createdAt,
 };
 
+// What the player's own list and details show: the booking plus the court's name, so the app does not ask for each court.
+const bookingWithCourt = { ...bookingColumns, courtName: courts.name };
+
 // Queries only. Every business decision lives in the service.
 @Injectable()
 export class BookingsRepository {
@@ -154,8 +157,9 @@ export class BookingsRepository {
   // Players see their own bookings, not the maintenance blocks an owner creates.
   listForProfile(profileId: string, limit: number, offset: number) {
     return this.db
-      .select(bookingColumns)
+      .select(bookingWithCourt)
       .from(bookings)
+      .innerJoin(courts, eq(courts.id, bookings.courtId))
       .where(and(eq(bookings.profileId, profileId), eq(bookings.kind, 'booking')))
       .orderBy(desc(bookings.startTime), desc(bookings.id))
       .limit(limit)
@@ -164,8 +168,9 @@ export class BookingsRepository {
 
   async findForProfile(id: string, profileId: string) {
     const [row] = await this.db
-      .select(bookingColumns)
+      .select(bookingWithCourt)
       .from(bookings)
+      .innerJoin(courts, eq(courts.id, bookings.courtId))
       .where(and(eq(bookings.id, id), eq(bookings.profileId, profileId), eq(bookings.kind, 'booking')));
     return row;
   }

@@ -1,4 +1,4 @@
-import { RULES } from '@rally/shared';
+import { RULES } from '../constants/rules';
 
 const HOUR_MS = 3_600_000;
 

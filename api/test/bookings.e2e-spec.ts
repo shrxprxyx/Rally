@@ -191,7 +191,7 @@ describe('GET /v1/bookings/:id', () => {
     const created = await (await player().post('/bookings', body(21, 10))).json();
     const res = await player().get(`/bookings/${created.id}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(created);
+    expect(await res.json()).toMatchObject({ ...created, courtName: expect.any(String) });
   });
 
   it("returns 404 for someone else's booking", async () => {

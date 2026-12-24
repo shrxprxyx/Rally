@@ -43,6 +43,8 @@ export const profileSchema = z.object({
   role: roleSchema,
   name: z.string(),
   photoPath: z.string().nullable(),
+  // The public link to the photo, so the app does not need to know where photos are stored.
+  photoUrl: z.string().nullable(),
   sports: z.array(playerSportSchema),
 });
 

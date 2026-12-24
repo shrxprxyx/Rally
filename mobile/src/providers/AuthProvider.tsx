@@ -1,4 +1,4 @@
-import type { Profile, Role } from '@rally/shared';
+import type { Profile, Role, UpdateMeInput } from '@rally/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -24,6 +24,8 @@ type AuthValue = {
   signOut: () => Promise<void>;
   // The first thing a new account does: choose Player or Court owner and give a name (ACC-2). The role cannot change afterwards.
   createProfile: (input: { role: Role; name: string }) => Promise<void>;
+  // Saves changes to the signed-in person's own profile (name, photo, home location, sports). The role is not part of it.
+  updateProfile: (changes: Omit<UpdateMeInput, 'role'>) => Promise<void>;
   retryProfile: () => void;
 };
 
@@ -110,6 +112,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient, userId],
   );
 
+  const updateProfile = useCallback(
+    async (changes: Omit<UpdateMeInput, 'role'>) => {
+      const updated = await api.patch<Profile>('/me', changes);
+      queryClient.setQueryData(meKey(userId), updated);
+    },
+    [queryClient, userId],
+  );
+
   const retryProfile = useCallback(() => void profileQuery.refetch(), [profileQuery]);
 
   const value = useMemo<AuthValue>(
@@ -124,9 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       pendingRole,
       signOut,
       createProfile,
+      updateProfile,
       retryProfile,
     }),
-    [status, session, profile, profileQuery.error, signIn, signUp, pendingRole, signOut, createProfile, retryProfile],
+    [status, session, profile, profileQuery.error, signIn, signUp, pendingRole, signOut, createProfile, updateProfile, retryProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

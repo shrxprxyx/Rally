@@ -6,6 +6,12 @@ import { createAuthUser } from './auth-fixtures.js';
 import { api, startApp } from './e2e-app.js';
 
 const databaseUrl = process.env.DATABASE_URL!;
+const supabaseUrl = process.env.SUPABASE_URL!;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+// A real 1x1 PNG.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+// Every file the tests upload, so the bucket is left empty.
+const uploaded: string[] = [];
 const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 let app: INestApplication;
 let url: string;
@@ -19,6 +25,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
+  await Promise.all(
+    uploaded.map((path) => fetch(`${supabaseUrl}/storage/v1/object/court-images/${path}`, { method: 'DELETE', headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` } })),
+  );
   const ids = users.map((u) => u.id);
   await sql`DELETE FROM player_sports WHERE profile_id IN ${sql(ids)}`;
   await sql`DELETE FROM profiles WHERE id IN ${sql(ids)}`;
@@ -56,6 +65,7 @@ describe('first profile call', () => {
       role: 'player',
       name: 'Ana',
       photoPath: null,
+      photoUrl: null,
       sports: [{ sport: 'badminton', skillLevel: 3 }],
     });
     expect(JSON.stringify(profile)).not.toMatch(/location|lat|lng/i);
@@ -75,8 +85,8 @@ describe('first profile call', () => {
 
 describe('PATCH /v1/me', () => {
   it('changes only the fields that are sent', async () => {
-    const res = await me(ana).patch('/me', { name: 'Ana K', photoPath: `${users[ana]!.id}/me.jpg` });
-    expect(await res.json()).toMatchObject({ name: 'Ana K', photoPath: `${users[ana]!.id}/me.jpg`, sports: [{ sport: 'badminton', skillLevel: 3 }] });
+    const res = await me(ana).patch('/me', { name: 'Ana K' });
+    expect(await res.json()).toMatchObject({ name: 'Ana K', photoPath: null, sports: [{ sport: 'badminton', skillLevel: 3 }] });
   });
 
   it('replaces the sports list, and an empty list clears it', async () => {
@@ -99,6 +109,58 @@ describe('PATCH /v1/me', () => {
     ['an id', { id: '00000000-0000-4000-8000-000000000099' }],
   ])('returns 400 for %s', async (_label, body) => {
     expect((await me(ana).patch('/me', body)).status).toBe(400);
+  });
+});
+
+// Asks for a link and uploads a PNG with it, the way the app does. Returns the path.
+async function uploadPhoto(i: number): Promise<string> {
+  const res = await me(i).post('/me/photo-upload', { contentType: 'image/png' });
+  expect(res.status).toBe(201);
+  const link = await res.json();
+  const form = new FormData();
+  form.append('cacheControl', '3600');
+  form.append('', new Blob([PNG], { type: 'image/png' }));
+  expect((await fetch(link.uploadUrl, { method: 'PUT', body: form })).status).toBe(200);
+  uploaded.push(link.path);
+  return link.path;
+}
+
+describe('profile photo', () => {
+  it('signs an upload inside the caller’s own folder', async () => {
+    const link = await (await me(ana).post('/me/photo-upload', { contentType: 'image/webp' })).json();
+    expect(link.path).toMatch(new RegExp(`^profiles/${users[ana]!.id}/[0-9a-f-]{36}\\.webp$`));
+  });
+
+  it('rejects a type that is not an image', async () => {
+    expect((await me(ana).post('/me/photo-upload', { contentType: 'application/pdf' })).status).toBe(400);
+  });
+
+  it('saves an uploaded photo and returns its public link', async () => {
+    const path = await uploadPhoto(ana);
+    const profile = await (await me(ana).patch('/me', { photoPath: path })).json();
+    expect(profile.photoPath).toBe(path);
+    expect(profile.photoUrl).toBe(`${supabaseUrl}/storage/v1/object/public/court-images/${path}`);
+    expect((await fetch(profile.photoUrl)).status).toBe(200);
+  });
+
+  it('removes the old file when the photo is replaced', async () => {
+    const first = (await (await me(ana).get('/me')).json()).photoPath as string;
+    const second = await uploadPhoto(ana);
+    expect((await me(ana).patch('/me', { photoPath: second })).status).toBe(200);
+    expect((await fetch(`${supabaseUrl}/storage/v1/object/public/court-images/${first}`)).status).not.toBe(200);
+  });
+
+  it('refuses a path in someone else’s folder', async () => {
+    const theirs = await uploadPhoto(ben);
+    const res = await me(ana).patch('/me', { photoPath: theirs });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('INVALID_PHOTO_PATH');
+  });
+
+  it('refuses a path nothing was uploaded to', async () => {
+    const res = await me(ana).patch('/me', { photoPath: `profiles/${users[ana]!.id}/missing.png` });
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe('PHOTO_NOT_UPLOADED');
   });
 });
 

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { updateMeSchema, type UpdateMeInput } from '@rally/shared';
+import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import { requestUploadSchema, updateMeSchema, type RequestUploadInput, type UpdateMeInput } from '@rally/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import type { AuthUser } from '../../common/guards/auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
@@ -13,6 +13,12 @@ export class ProfilesController {
   @Get()
   get(@CurrentUser() user: AuthUser) {
     return this.profiles.get(user.id);
+  }
+
+  // Step 1 of changing the photo: a one-time link to upload one file into the caller's own folder. Step 2 is PATCH /me with its path.
+  @Post('photo-upload')
+  requestPhotoUpload(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(requestUploadSchema)) body: RequestUploadInput) {
+    return this.profiles.requestPhotoUpload(user.id, body);
   }
 
   @Patch()

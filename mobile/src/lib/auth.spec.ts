@@ -31,7 +31,7 @@ describe('authErrorMessage', () => {
   });
 });
 
-const profile: Profile = { id: '11111111-1111-4111-8111-111111111111', role: 'player', name: 'Asha', photoPath: null, sports: [] };
+const profile: Profile = { id: '11111111-1111-4111-8111-111111111111', role: 'player', name: 'Asha', photoPath: null, photoUrl: null, sports: [] };
 const lookup = (l: ProfileLookup) => l;
 
 describe('deriveAuthStatus', () => {

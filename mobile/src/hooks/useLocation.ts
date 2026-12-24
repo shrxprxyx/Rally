@@ -2,11 +2,13 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { Coords } from '../lib/courts';
+import { loadHomePlace } from '../lib/homePlaceStore';
 import type { City } from '../lib/places';
+import { useAuth } from '../providers/AuthProvider';
 
 // Where the player is, for ordering courts by distance. The device location when it is allowed. When it is not (denied,
 // or location is switched off), the player names a place instead, so there is never a dead end. The place is kept for as long
-// as the app runs. Saving a home location for good comes with the profile (part 9g).
+// as the app runs. A home location saved in the profile is used at once instead of asking.
 export type LocationState =
   | { status: 'locating' }
   | { status: 'ready'; coords: Coords; source: 'device' | 'place'; label?: string }
@@ -32,6 +34,7 @@ async function readDevice(): Promise<{ coords: Coords } | { reason: NoLocationRe
 }
 
 export function useLocation() {
+  const profileId = useAuth().profile?.id;
   const [state, setState] = useState<LocationState>({ status: 'locating' });
   const mounted = useRef(true);
   useEffect(() => {
@@ -45,8 +48,12 @@ export function useLocation() {
     setState({ status: 'locating' });
     const found = await readDevice();
     if (!mounted.current) return;
-    setState('coords' in found ? { status: 'ready', coords: found.coords, source: 'device' } : { status: 'needsPlace', reason: found.reason });
-  }, []);
+    if ('coords' in found) return setState({ status: 'ready', coords: found.coords, source: 'device' });
+    // The phone cannot say where it is. A saved home location is the next best thing, and no question to answer.
+    const home = profileId ? await loadHomePlace(profileId) : null;
+    if (!mounted.current) return;
+    setState(home ? { status: 'ready', coords: { lat: home.lat, lng: home.lng }, source: 'place', label: home.name } : { status: 'needsPlace', reason: found.reason });
+  }, [profileId]);
 
   useEffect(() => {
     void locate();

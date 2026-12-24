@@ -59,7 +59,7 @@ const config: ExpoConfig = {
     'expo-notifications',
     // Owners pick court photos from the gallery (part 10). The camera is already declared for QR scanning,
     // and nothing records audio, so the picker asks for neither.
-    ['expo-image-picker', { photosPermission: 'Rally uses your photos to show your courts to players.', cameraPermission: false, microphonePermission: false }],
+    ['expo-image-picker', { photosPermission: 'Rally uses your photos for your profile picture and your courts.', cameraPermission: false, microphonePermission: false }],
     // Phase 0 only: lets release APKs call a plain-http local API.
     ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
   ],

@@ -31,7 +31,7 @@ Everything is TypeScript, so the app and the API share the same types and valida
 | Database | PostgreSQL + PostGIS |
 | Login, images, live updates | Supabase Auth, Storage and Realtime |
 | Push | Firebase Cloud Messaging + `expo-notifications` |
-| Tests | Jest, Supertest and k6 |
+| Tests | Vitest, Supertest and k6 |
 | App builds | Android Studio, JDK 17 and Gradle (local APKs) |
 | CI | GitHub Actions |
 
@@ -41,9 +41,13 @@ One repository, three packages. Each is created when its phase starts (spec sect
 
 | Package | Purpose |
 | --- | --- |
-| `shared` | Zod schemas and business-rule constants (`rules.ts`) used by app and API |
+| `shared` | Zod schemas, business-rule constants (`rules.ts`) and the refund rule (`refundAmount`), used by app and API. Run `pnpm -r build` after changing it, because the API and app read its built output |
 | `api` | NestJS API. All business rules run here, never in the app |
 | `mobile` | React Native + Expo app |
+
+## Where it stands
+
+Phase 1 (booking) is under way, with plans per part in [docs/phase-1](docs/phase-1/README.md). The API, wallet, owner catalogue and mobile foundation are built. The player app is built up to the profile screen: courts and their details, day and slot picking, booking, wallet, my bookings with cancel (the refund is shown before confirming), and the profile with photo, sports and home location. What remains is the real phone test of the player flow and the owner screens.
 
 ## Build plan
 
@@ -116,4 +120,4 @@ The file appears in `mobile\android\app\build\outputs\apk\release\app-release.ap
 
 The most important test sends many bookings for one slot and checks that exactly one succeeds. Run k6 load tests only against the local API, never against free hosts.
 
-API tests sign in real test users, so start the local Supabase stack first (`supabase start`) and fill the Supabase keys in `.env` from `supabase status -o env`. Court photos use a `court-images` storage bucket declared in `supabase/config.jsonc`; `supabase start` creates it, and on a stack that is already running `supabase seed buckets` does. The API checks logins against Supabase's published signing keys, so a hosted project must use asymmetric JWT signing keys.
+API tests sign in real test users, so start the local Supabase stack first (`supabase start`) and fill the Supabase keys in `.env` from `supabase status -o env`. Court photos and profile photos (under `profiles/<id>/`) use a `court-images` storage bucket declared in `supabase/config.jsonc`; `supabase start` creates it, and on a stack that is already running `supabase seed buckets` does. The API checks logins against Supabase's published signing keys, so a hosted project must use asymmetric JWT signing keys.

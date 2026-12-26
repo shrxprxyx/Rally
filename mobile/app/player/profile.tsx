@@ -2,9 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { SportChips } from '../../src/components/SportChips';
 import { Avatar, Button, Card, ChipRow, Input, Notice, Screen, Text, errorMessage } from '../../src/components/ui';
 import { useHomePlace } from '../../src/hooks/useHomePlace';
-import { sportLabel, SPORT_OPTIONS } from '../../src/lib/courts';
+import { sportLabel } from '../../src/lib/courts';
 import { CITIES } from '../../src/lib/places';
 import { PhotoError, uploadProfilePhoto } from '../../src/lib/photo';
 import { SKILL_LEVELS, type SkillLevel, changesFrom, nameError, setSkill, toggleSport } from '../../src/lib/profileEdit';
@@ -107,25 +108,7 @@ export default function Profile() {
       <Card>
         <Text variant="heading">Sports</Text>
         <Text tone="muted">Pick the sports you play and how well you play each, from 1 (new) to 5 (very strong).</Text>
-        <View className="flex-row flex-wrap gap-2 pt-1">
-          {SPORT_OPTIONS.map((sport) => {
-            const on = sports.some((s) => s.sport === sport);
-            return (
-              <Pressable
-                key={sport}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={sportLabel(sport)}
-                onPress={() => setSports((list) => toggleSport(list, sport))}
-                className={`min-h-11 justify-center rounded-full border px-4 active:opacity-60 ${on ? 'border-fg bg-brand' : 'border-line bg-field'}`}
-              >
-                <Text variant="label" tone={on ? 'onBrand' : 'default'}>
-                  {sportLabel(sport)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SportChips selected={sports.map((s) => s.sport)} onToggle={(sport) => setSports((list) => toggleSport(list, sport))} />
         {sports.map((s) => (
           <View key={s.sport} className="gap-1 pt-2">
             <Text variant="label">{sportLabel(s.sport)} level</Text>

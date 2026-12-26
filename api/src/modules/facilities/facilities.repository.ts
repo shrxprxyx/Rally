@@ -49,6 +49,12 @@ export class FacilitiesRepository {
     return row!;
   }
 
+  // Ownership was checked by the guard, so the row exists.
+  async findOne(id: string) {
+    const [row] = await this.db.select(facilityColumns).from(facilities).where(eq(facilities.id, id));
+    return row!;
+  }
+
   listForOwner(ownerId: string, limit: number, offset: number) {
     return this.db
       .select(facilityColumns)

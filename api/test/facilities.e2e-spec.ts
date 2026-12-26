@@ -65,6 +65,27 @@ describe('POST /v1/owner/facilities', () => {
   });
 });
 
+describe('GET /v1/owner/facilities/:id', () => {
+  it('returns an own facility with its status, reason and location', async () => {
+    const { id } = await create();
+    await setStatus(id, 'rejected', 'Address is incomplete');
+    const res = await mine().get(`/owner/facilities/${id}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id, ...input, verificationStatus: 'rejected', rejectionReason: 'Address is incomplete' });
+  });
+
+  it('returns 403 for another owner’s facility and 401 without a login', async () => {
+    const { id } = await create();
+    expect((await api(url, otherOwner.token).get(`/owner/facilities/${id}`)).status).toBe(403);
+    expect((await api(url, undefined).get(`/owner/facilities/${id}`)).status).toBe(401);
+  });
+
+  it('returns 403 or 404 for a facility that does not exist, and 400 for a bad id', async () => {
+    expect([403, 404]).toContain((await mine().get('/owner/facilities/00000000-0000-4000-8000-0000000000ff')).status);
+    expect((await mine().get('/owner/facilities/not-an-id')).status).toBe(400);
+  });
+});
+
 describe('GET /v1/owner/facilities', () => {
   it('lists only the owner’s own facilities, with status and rejection reason', async () => {
     const { id } = await create();

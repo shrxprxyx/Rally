@@ -32,6 +32,13 @@ export class FacilitiesController {
     return this.facilities.list(user.id, page);
   }
 
+  @Get(':id')
+  @UseGuards(CourtOwnerGuard)
+  @OwnsResource('facility')
+  get(@Param('id', new ZodValidationPipe(z.uuid())) id: string) {
+    return this.facilities.get(id);
+  }
+
   @Patch(':id')
   @UseGuards(CourtOwnerGuard)
   @OwnsResource('facility')

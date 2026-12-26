@@ -11,6 +11,10 @@ export class FacilitiesService {
     return this.repo.insert(ownerId, input);
   }
 
+  get(id: string) {
+    return this.repo.findOne(id);
+  }
+
   update(id: string, input: UpdateFacilityInput) {
     return this.repo.update(id, input);
   }

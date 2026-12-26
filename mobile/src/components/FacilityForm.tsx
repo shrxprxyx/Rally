@@ -21,7 +21,10 @@ export function FacilityForm({ initial = EMPTY_DRAFT, submitLabel, busy, error, 
   const [errors, setErrors] = useState<DraftErrors>({});
   const [locating, setLocating] = useState(false);
   const [locationNote, setLocationNote] = useState<string>();
-  const set = (field: keyof FacilityDraft) => (text: string) => setDraft((d) => ({ ...d, [field]: text }));
+  const set = (field: keyof FacilityDraft) => (text: string) => {
+    setDraft((d) => ({ ...d, [field]: text }));
+    setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
+  };
 
   async function useHere() {
     setLocating(true);

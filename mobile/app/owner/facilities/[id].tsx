@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import type { Sport } from '@rally/shared';
 import { FacilityForm } from '../../../src/components/FacilityForm';
@@ -12,6 +12,10 @@ import { type FacilityItem, type OwnerCourt, changesFrom, courtNeeds, draftFrom,
 export default function FacilityRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const facility = useFacility(id);
+  // A screen opened from a list stays mounted behind the tabs, so coming back to it does not load it again by itself. The status
+  // changes in the Supabase dashboard while the app is open, so each visit asks again.
+  const { refetch } = facility;
+  useFocusEffect(useCallback(() => void refetch(), [refetch]));
   if (facility.isPending) return <Screen top><LoadingView label="Loading your facility" /></Screen>;
   if (facility.isError) return <Screen top><ErrorView error={facility.error} onRetry={() => void facility.refetch()} /></Screen>;
   return <FacilityDetails facility={facility.data} />;
@@ -23,6 +27,8 @@ function FacilityDetails({ facility }: { facility: FacilityItem }) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateFacility(facility.id);
   const courts = useOwnerCourts(facility.id);
+  const refetchCourts = courts.refetch;
+  useFocusEffect(useCallback(() => void refetchCourts(), [refetchCourts]));
   const badge = verificationBadge(facility.verificationStatus);
   const rejected = facility.verificationStatus === 'rejected';
 

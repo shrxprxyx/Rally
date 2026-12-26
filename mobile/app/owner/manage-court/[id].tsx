@@ -1,6 +1,6 @@
 import type { Sport } from '@rally/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { CourtPhotos } from '../../../src/components/CourtPhotos';
 import { HoursEditor } from '../../../src/components/HoursEditor';
@@ -14,6 +14,8 @@ import { type OwnerCourt, courtNeeds } from '../../../src/lib/facilities';
 export default function ManageCourtRoute() {
   const { id, facilityId } = useLocalSearchParams<{ id: string; facilityId: string }>();
   const courts = useOwnerCourts(facilityId);
+  const { refetch } = courts;
+  useFocusEffect(useCallback(() => void refetch(), [refetch]));
   if (courts.isPending) return <Screen top><LoadingView label="Loading the court" /></Screen>;
   if (courts.isError) return <Screen top><ErrorView error={courts.error} onRetry={() => void courts.refetch()} /></Screen>;
   const court = courts.data.find((c) => c.id === id);

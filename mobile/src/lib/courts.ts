@@ -86,13 +86,13 @@ export type CourtDetail = {
 };
 
 // "06:00" -> "6:00 am", "13:30" -> "1:30 pm", "00:00" -> "12:00 am".
-function clockTime(time: string): string {
+export function clockTime(time: string): string {
   const hours = Number(time.slice(0, 2));
   return `${hours % 12 === 0 ? 12 : hours % 12}:${time.slice(3, 5)} ${hours < 12 ? 'am' : 'pm'}`;
 }
 
 const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
-const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // The week as seven rows, Monday first, for the details screen. A day with no hours row means the court is closed.
 export function weekRows(hours: CourtHours[]): { day: string; text: string; slotMinutes?: number }[] {

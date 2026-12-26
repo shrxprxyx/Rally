@@ -7,5 +7,5 @@ const tabs: TabDef[] = [
 ];
 
 export default function Layout() {
-  return <RoleTabs tabs={tabs} hidden={['facilities/create', 'facilities/[id]']} />;
+  return <RoleTabs tabs={tabs} hidden={['facilities/create', 'facilities/[id]', 'manage-court/[id]']} />;
 }

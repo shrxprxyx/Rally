@@ -71,17 +71,17 @@ function FacilityDetails({ facility }: { facility: FacilityItem }) {
       ) : courts.data.length === 0 ? (
         <EmptyView icon="grid" title="No courts yet" message="Add each court players can book, then set its hours and prices." />
       ) : (
-        courts.data.map((court) => <CourtRow key={court.id} court={court} />)
+        courts.data.map((court) => <CourtRow key={court.id} court={court} onPress={() => router.push({ pathname: '/owner/manage-court/[id]', params: { id: court.id, facilityId: facility.id } })} />)
       )}
       <AddCourt facilityId={facility.id} />
     </Screen>
   );
 }
 
-function CourtRow({ court }: { court: OwnerCourt }) {
+function CourtRow({ court, onPress }: { court: OwnerCourt; onPress: () => void }) {
   const needs = courtNeeds(court);
   return (
-    <Card>
+    <Card onPress={onPress} accessibilityLabel={`${court.name}, manage`}>
       <Text variant="heading">{court.name}</Text>
       <Text tone="muted">{court.sports.map(sportLabel).join(', ')}</Text>
       {needs ? <Badge label={needs} tone="warning" /> : <Badge label="Ready to book" tone="success" />}

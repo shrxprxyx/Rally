@@ -1,4 +1,4 @@
-import type { CreateCourtInput, CreateFacilityInput, UpdateFacilityInput } from '@rally/shared';
+import type { CreateCourtInput, CreateFacilityInput, SetHoursInput, SetPricesInput, UpdateCourtInput, UpdateFacilityInput } from '@rally/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { FacilitiesPage, FacilityItem, OwnerCourt } from '../lib/facilities';
@@ -44,8 +44,9 @@ export function useUpdateFacility(id: string) {
   });
 }
 
+// The API wraps the list in { items }. The app keeps just the courts.
 export function useOwnerCourts(facilityId: string) {
-  return useQuery({ queryKey: ['owner', 'courts', facilityId], queryFn: ({ signal }) => api.get<OwnerCourt[]>(`/owner/facilities/${facilityId}/courts`, { signal }), staleTime: 0 });
+  return useQuery({ queryKey: ['owner', 'courts', facilityId], queryFn: async ({ signal }) => (await api.get<{ items: OwnerCourt[] }>(`/owner/facilities/${facilityId}/courts`, { signal })).items, staleTime: 0 });
 }
 
 export function useCreateCourt(facilityId: string) {
@@ -55,3 +56,23 @@ export function useCreateCourt(facilityId: string) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['owner', 'courts', facilityId] }),
   });
 }
+
+// Changes to one court. The API answers with the whole court, which replaces it in the facility's list, so the list and the
+// manage screen agree at once without another request.
+function useCourtChange<Input>(facilityId: string, courtId: string, send: (courtId: string, input: Input) => Promise<OwnerCourt>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Input) => send(courtId, input),
+    onSuccess: (court) => {
+      queryClient.setQueryData<OwnerCourt[]>(['owner', 'courts', facilityId], (list) => list?.map((c) => (c.id === court.id ? court : c)));
+      void queryClient.invalidateQueries({ queryKey: ['owner', 'courts', facilityId] });
+    },
+  });
+}
+
+export const useUpdateCourt = (facilityId: string, courtId: string) =>
+  useCourtChange(facilityId, courtId, (id, input: UpdateCourtInput) => api.patch<OwnerCourt>(`/owner/courts/${id}`, input));
+export const useSetHours = (facilityId: string, courtId: string) =>
+  useCourtChange(facilityId, courtId, (id, input: SetHoursInput) => api.put<OwnerCourt>(`/owner/courts/${id}/hours`, input));
+export const useSetPrices = (facilityId: string, courtId: string) =>
+  useCourtChange(facilityId, courtId, (id, input: SetPricesInput) => api.put<OwnerCourt>(`/owner/courts/${id}/prices`, input));

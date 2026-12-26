@@ -47,9 +47,16 @@ export function useUpdateFacility(id: string) {
   });
 }
 
-// The API wraps the list in { items }. The app keeps just the courts.
+// The API wraps the list in { items }. The app keeps just the courts. Shared by the facility screen and the bookings filter, so
+// both read the same cache.
+export const ownerCourtsQuery = (facilityId: string) => ({
+  queryKey: ['owner', 'courts', facilityId] as const,
+  queryFn: async ({ signal }: { signal?: AbortSignal }) => (await api.get<{ items: OwnerCourt[] }>(`/owner/facilities/${facilityId}/courts`, { signal })).items,
+  staleTime: 0,
+});
+
 export function useOwnerCourts(facilityId: string) {
-  return useQuery({ queryKey: ['owner', 'courts', facilityId], queryFn: async ({ signal }) => (await api.get<{ items: OwnerCourt[] }>(`/owner/facilities/${facilityId}/courts`, { signal })).items, staleTime: 0 });
+  return useQuery(ownerCourtsQuery(facilityId));
 }
 
 export function useCreateCourt(facilityId: string) {

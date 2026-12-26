@@ -5,6 +5,7 @@ import type { FacilitiesPage, FacilityItem, OwnerCourt } from '../lib/facilities
 import { userMessage } from '../lib/errors';
 import { nextOffset } from '../lib/paging';
 import type { UploadResult } from '../lib/courtPhotos';
+import type { BlockItem, BlocksPage } from '../lib/maintenance';
 import { PhotoError, addCourtPhoto } from '../lib/photo';
 
 // The owner's facilities, newest first, a page at a time. Loaded again whenever a screen asks: the developer can verify or reject a
@@ -114,5 +115,32 @@ export function useRemoveCourtPhoto(facilityId: string, courtId: string) {
   return useMutation({
     mutationFn: (imageId: string) => api.delete<void>(`/owner/courts/${courtId}/images/${imageId}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'courts', facilityId] }),
+  });
+}
+
+// A court's maintenance blocks that have not ended yet, soonest first. 100 is the API's page limit and far more than anyone sets.
+export function useBlocks(courtId: string) {
+  return useQuery({
+    queryKey: ['owner', 'blocks', courtId],
+    queryFn: async ({ signal }) => (await api.get<BlocksPage>(`/owner/courts/${courtId}/blocks`, { query: { limit: 100, offset: 0 }, signal })).items,
+    staleTime: 0,
+  });
+}
+
+// A block changes what players can book, so the court's slots are out of date too. They load again by themselves whenever a
+// player opens a court, so only the owner's own list is refreshed here.
+export function useCreateBlock(courtId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { startTime: string; endTime: string }) => api.post<BlockItem>(`/owner/courts/${courtId}/blocks`, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'blocks', courtId] }),
+  });
+}
+
+export function useDeleteBlock(courtId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (blockId: string) => api.delete<void>(`/owner/courts/${courtId}/blocks/${blockId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'blocks', courtId] }),
   });
 }

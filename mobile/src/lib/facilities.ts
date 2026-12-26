@@ -24,7 +24,7 @@ export type OwnerCourt = {
   sports: Sport[];
   hours: { weekday: number; opensAt: string; closesAt: string; slotMinutes: number }[];
   prices: { sport: Sport; weekday: number; startTime: string; endTime: string; pricePaise: number }[];
-  images: { id: string; path: string; position: number }[];
+  images: { id: string; path: string; position: number; url: string }[];
 };
 
 const STATUS: Record<VerificationStatus, { label: string; tone: BadgeTone }> = {

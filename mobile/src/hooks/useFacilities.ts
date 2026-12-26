@@ -2,7 +2,10 @@ import type { CreateCourtInput, CreateFacilityInput, SetHoursInput, SetPricesInp
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { FacilitiesPage, FacilityItem, OwnerCourt } from '../lib/facilities';
+import { userMessage } from '../lib/errors';
 import { nextOffset } from '../lib/paging';
+import type { UploadResult } from '../lib/courtPhotos';
+import { PhotoError, addCourtPhoto } from '../lib/photo';
 
 // The owner's facilities, newest first, a page at a time. Loaded again whenever a screen asks: the developer can verify or reject a
 // facility in the Supabase dashboard at any time, and nothing tells the app.
@@ -76,3 +79,33 @@ export const useSetHours = (facilityId: string, courtId: string) =>
   useCourtChange(facilityId, courtId, (id, input: SetHoursInput) => api.put<OwnerCourt>(`/owner/courts/${id}/hours`, input));
 export const useSetPrices = (facilityId: string, courtId: string) =>
   useCourtChange(facilityId, courtId, (id, input: SetPricesInput) => api.put<OwnerCourt>(`/owner/courts/${id}/prices`, input));
+
+// Adds the picked photos one after another. One failing does not stop the rest: the owner is told how many went up and why the
+// others did not. The court's photos load again afterwards whatever happened, since some may have been added.
+export function useAddCourtPhotos(facilityId: string, courtId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (assets: { uri: string; mimeType?: string | null }[]): Promise<UploadResult> => {
+      const result: UploadResult = { added: 0, failed: 0 };
+      for (const asset of assets) {
+        try {
+          await addCourtPhoto(courtId, asset);
+          result.added += 1;
+        } catch (error) {
+          result.failed += 1;
+          result.message ??= error instanceof PhotoError ? error.message : userMessage(error);
+        }
+      }
+      return result;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['owner', 'courts', facilityId] }),
+  });
+}
+
+export function useRemoveCourtPhoto(facilityId: string, courtId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (imageId: string) => api.delete<void>(`/owner/courts/${courtId}/images/${imageId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['owner', 'courts', facilityId] }),
+  });
+}

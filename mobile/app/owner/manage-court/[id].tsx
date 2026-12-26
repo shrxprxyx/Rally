@@ -2,6 +2,7 @@ import type { Sport } from '@rally/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { CourtPhotos } from '../../../src/components/CourtPhotos';
 import { HoursEditor } from '../../../src/components/HoursEditor';
 import { PriceEditor } from '../../../src/components/PriceEditor';
 import { SportChips } from '../../../src/components/SportChips';
@@ -36,6 +37,7 @@ function ManageCourt({ court }: { court: OwnerCourt }) {
         <View className="flex-row">{needs ? <Badge label={needs} tone="warning" /> : <Badge label="Ready to book" tone="success" />}</View>
       </View>
       <DetailsSection court={court} />
+      <CourtPhotos court={court} />
       <ApprovalSection court={court} />
       <HoursAndPrices court={court} />
     </Screen>

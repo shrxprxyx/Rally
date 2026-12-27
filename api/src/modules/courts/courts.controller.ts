@@ -43,8 +43,8 @@ export class CourtsController {
 
   @Get('facilities/:id/courts')
   @OwnsResource('facility')
-  list(@Param('id', idParam()) id: string) {
-    return this.courts.list(id);
+  list(@Param('id', idParam()) id: string, @Query(new ZodValidationPipe(paginationSchema)) page: Pagination) {
+    return this.courts.list(id, page);
   }
 
   @Patch('courts/:id')

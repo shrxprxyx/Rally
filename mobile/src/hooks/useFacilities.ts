@@ -52,7 +52,7 @@ export function useUpdateFacility(id: string) {
 // both read the same cache.
 export const ownerCourtsQuery = (facilityId: string) => ({
   queryKey: ['owner', 'courts', facilityId] as const,
-  queryFn: async ({ signal }: { signal?: AbortSignal }) => (await api.get<{ items: OwnerCourt[] }>(`/owner/facilities/${facilityId}/courts`, { signal })).items,
+  queryFn: async ({ signal }: { signal?: AbortSignal }) => (await api.get<{ items: OwnerCourt[] }>(`/owner/facilities/${facilityId}/courts?limit=100`, { signal })).items,
   staleTime: 0,
 });
 

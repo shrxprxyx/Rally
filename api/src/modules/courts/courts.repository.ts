@@ -150,8 +150,10 @@ export class CourtsRepository {
     return (await this.withDetails(rows))[0];
   }
 
-  async listForFacility(facilityId: string) {
-    return this.withDetails(await this.db.select(courtColumns).from(courts).where(eq(courts.facilityId, facilityId)).orderBy(asc(courts.createdAt), asc(courts.id)));
+  async listForFacility(facilityId: string, limit: number, offset: number) {
+    return this.withDetails(
+      await this.db.select(courtColumns).from(courts).where(eq(courts.facilityId, facilityId)).orderBy(asc(courts.createdAt), asc(courts.id)).limit(limit).offset(offset),
+    );
   }
 
   private async replaceSports(tx: Tx, courtId: string, sports: Sport[]) {

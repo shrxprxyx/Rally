@@ -150,6 +150,21 @@ describe('GET /v1/owner/facilities/:id/courts', () => {
       ],
     });
   });
+
+  it('is paginated, 20 by default (NFR-11), and pages do not overlap', async () => {
+    for (let i = 0; i < 3; i++) await newCourt({ name: `Paged ${i}` });
+    const ids = (page: { items: { id: string }[] }) => page.items.map((c) => c.id);
+
+    const first = await (await mine().get(`/owner/facilities/${facilityId}/courts?limit=2`)).json();
+    const second = await (await mine().get(`/owner/facilities/${facilityId}/courts?limit=2&offset=2`)).json();
+    expect(first).toMatchObject({ limit: 2, offset: 0 });
+    expect(first.items).toHaveLength(2);
+    expect(second).toMatchObject({ limit: 2, offset: 2 });
+    expect(ids(first).filter((id) => ids(second).includes(id))).toEqual([]);
+
+    expect((await (await mine().get(`/owner/facilities/${facilityId}/courts`)).json()).limit).toBe(20);
+    expect((await mine().get(`/owner/facilities/${facilityId}/courts?limit=101`)).status).toBe(400);
+  });
 });
 
 describe('a court set up through the API', () => {

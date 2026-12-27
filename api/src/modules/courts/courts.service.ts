@@ -109,7 +109,8 @@ export class CourtsService {
     if (!(await this.repo.deleteBlock(courtId, blockId))) throw new NotFoundException('Block not found');
   }
 
-  async list(facilityId: string) {
-    return { items: (await this.repo.listForFacility(facilityId)).map((court) => this.present(court)) };
+  async list(facilityId: string, { limit, offset }: Pagination) {
+    const items = (await this.repo.listForFacility(facilityId, limit, offset)).map((court) => this.present(court));
+    return { items, limit, offset };
   }
 }

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, ChipRow, ErrorView, Icon, LoadingView, StatCard, Text } from '../../src/components/ui';
 import { useAnalytics } from '../../src/hooks/useDashboard';
@@ -50,7 +50,18 @@ export default function Dashboard() {
         <Text variant="title" accessibilityRole="header">
           Dashboard
         </Text>
-        <Avatar name={profile?.name ?? ''} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Your account"
+          onPress={() =>
+            Alert.alert(profile?.name ?? 'Your account', undefined, [
+              { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+              { text: 'Cancel', style: 'cancel' },
+            ])
+          }
+        >
+          <Avatar name={profile?.name ?? ''} />
+        </Pressable>
       </View>
 
       {waitingCount > 0 ? (

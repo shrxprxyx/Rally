@@ -34,6 +34,9 @@ function Routes() {
       opened.current = true;
       return;
     }
+    // Going back to "loading" needs no move: its guard closes the screen being left, and the front door sends the person on.
+    // Replacing to it here ran before the guard had opened it, which Expo Router refuses with a warning.
+    if (target === '/loading') return;
     router.replace(target);
   }, [navigationReady, target, router]);
 

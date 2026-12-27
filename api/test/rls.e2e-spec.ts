@@ -6,7 +6,11 @@ import { createAuthUser } from './auth-fixtures.js';
 // NFR-7: the app never reads or writes tables directly. Every table has Row Level Security on and no policy, so Supabase's
 // own REST endpoint (the one the app's keys can reach) shows nothing and changes nothing. Only the API, which connects with
 // its own database login, reaches the data. A table added later without RLS fails here.
-const databaseUrl = process.env.DATABASE_URL!;
+//
+// The REST endpoint reads Supabase's own database, so this test must use that same database. Locally DATABASE_URL already is
+// it. In CI the other API tests use a separate PostgreSQL service, so CI sets SUPABASE_DB_URL to Supabase's database
+// (port 54322) and this test migrates and checks that one. Without it, every REST answer would be 404 and prove nothing.
+const databaseUrl = process.env.SUPABASE_DB_URL ?? process.env.DATABASE_URL!;
 const supabaseUrl = process.env.SUPABASE_URL!;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
@@ -26,7 +30,39 @@ beforeAll(async () => {
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') ORDER BY 1`)
     .map((r) => r.relname)
     .filter((name) => !NOT_OURS.includes(name));
+  await waitForRestToKnow(tables);
+  await expectRestToReadThisDatabase();
 });
+
+// The positive control. The service-role key skips Row Level Security, so the REST endpoint must find the row inserted above.
+// If it does not, it is reading some other database and "no rows" below would mean nothing.
+async function expectRestToReadThisDatabase() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const res = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${user.id}&select=id`, { headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` } });
+  const found = res.ok ? ((await res.json()) as unknown[]) : [];
+  if (found.length !== 1) {
+    throw new Error('The REST service cannot see the row this test inserted, so it is reading a different database. In CI set SUPABASE_DB_URL to the Supabase database (port 54322).');
+  }
+}
+
+// The REST service reads the table list once and keeps it. Where it started before the migrations ran (CI), it does not know
+// our tables and answers 404 to everything, which would make every check below pass for the wrong reason. So ask it to reload,
+// and wait until it answers for each table with anything but 404.
+async function waitForRestToKnow(names: string[]) {
+  await sql`NOTIFY pgrst, 'reload schema'`;
+  const deadline = Date.now() + 15_000;
+  let missing = names;
+  while (Date.now() < deadline) {
+    const statuses = await Promise.all(names.map(async (name) => [name, (await rest(name, { query: '?limit=1' })).status] as const));
+    missing = statuses.filter(([, status]) => status === 404).map(([name]) => name);
+    if (missing.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`The REST service does not know these tables after a schema reload, so the checks would prove nothing: ${missing.join(', ')}`);
+}
+
+// What a request returned, with an error counting as "no rows": the point is that nothing comes back.
+const rows = async (res: Response) => (res.ok ? ((await res.json()) as unknown[]) : []);
 
 afterAll(async () => {
   await sql`DELETE FROM profiles WHERE id = ${user.id}`;
@@ -55,8 +91,7 @@ describe('Row Level Security', () => {
     for (const table of tables) {
       for (const token of [undefined, user.token]) {
         const res = await rest(table, { token, query: '?select=*&limit=5' });
-        const body = res.ok ? await res.json() : [];
-        expect(body, `${table} ${token ? 'as a logged-in person' : 'with the public key'}`).toEqual([]);
+        expect(await rows(res), `${table} ${token ? 'as a logged-in person' : 'with the public key'}`).toEqual([]);
       }
     }
   });
@@ -64,8 +99,8 @@ describe('Row Level Security', () => {
   it('refuses to add, change or remove rows through the REST endpoint', async () => {
     const own = `?id=eq.${user.id}`;
     expect((await rest('profiles', { method: 'POST', token: user.token, body: { id: user.id, role: 'court_owner', name: 'Taken over' } })).ok).toBe(false);
-    expect(await (await rest('profiles', { method: 'PATCH', token: user.token, query: own, body: { role: 'court_owner', name: 'Changed' } })).json().catch(() => [])).toEqual([]);
-    expect(await (await rest('profiles', { method: 'DELETE', token: user.token, query: own })).json().catch(() => [])).toEqual([]);
+    expect(await rows(await rest('profiles', { method: 'PATCH', token: user.token, query: own, body: { role: 'court_owner', name: 'Changed' } }))).toEqual([]);
+    expect(await rows(await rest('profiles', { method: 'DELETE', token: user.token, query: own }))).toEqual([]);
     const [row] = await sql`SELECT role, name FROM profiles WHERE id = ${user.id}`;
     expect(row).toEqual({ role: 'player', name: 'Rls Check' });
   });

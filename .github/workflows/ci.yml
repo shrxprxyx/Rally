@@ -14,6 +14,9 @@ jobs:
     timeout-minutes: 25
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # Supabase's own database (the local stack's default login and port). Only the Row Level Security test uses it, because
+      # Supabase's REST endpoint reads this database and not the PostgreSQL service above.
+      SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     services:
       postgres:
         image: postgis/postgis:17-3.5

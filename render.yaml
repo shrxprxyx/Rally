@@ -1,0 +1,25 @@
+# Render blueprint for the first manual deploy of the API (see docs/deploy.md). Free tier, demo only.
+# Secrets are not here. `sync: false` means Render asks for the value in its dashboard when the service is created.
+services:
+  - type: web
+    name: rally-api
+    runtime: node
+    plan: free
+    region: singapore
+    # Render's own auto-deploy stays off: deploys are triggered by hand now, and by CD after a merge to main later (SRS section 12).
+    autoDeploy: false
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @rally/shared build && pnpm --filter api build
+    # Run node directly. `pnpm --filter api start` reads ../.env, and there is no .env file on Render.
+    startCommand: node api/dist/main.js
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: INTERNAL_TICK_SECRET
+        sync: false

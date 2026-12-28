@@ -10,7 +10,7 @@ Full requirements: [docs/Court App Software Requirements Specification.md](docs/
 
 **Out of scope:** AI features, real payments, app store release and iPhone push notifications.
 
-**Constraints:** one developer on Windows, ₹0 cost with no payment card on any service, everything runs locally for now.
+**Constraints:** one developer on Windows, ₹0 cost with no payment card on any service, everything runs locally for daily work. A free demo deploy (Render and hosted Supabase) is prepared but not live yet.
 
 ## Roles
 
@@ -45,9 +45,18 @@ One repository, three packages. Each is created when its phase starts (spec sect
 | `api` | NestJS API. All business rules run here, never in the app |
 | `mobile` | React Native + Expo app |
 
+Outside the packages: `load-tests` holds the k6 scripts (`booking-rush.js`, `normal-load.js`), `render.yaml` is the Render blueprint for the demo deploy, and `supabase` holds the local stack's config.
+
 ## Where it stands
 
-Phase 1 (booking) is under way, with plans per part in [docs/phase-1](docs/phase-1/README.md). The API, wallet, owner catalogue and mobile foundation are built. The player app is built up to the profile screen: courts and their details, day and slot picking, booking, wallet, my bookings with cancel (the refund is shown before confirming), and the profile with photo, sports and home location. What remains is the real phone test of the player flow and the owner screens.
+Phase 1 (booking) is nearly done, with plans per part in [docs/phase-1](docs/phase-1/README.md). Parts 1 to 10 are built, and the acceptance run on a real phone passed on 27 Dec 2026: an owner registers a facility and a court, the developer verifies it, a player books it, the owner cancels with a full refund, and a blocked time range stops bookings.
+
+- **API:** accounts and roles, courts, prices and slots, booking with a simulated wallet, refunds, owner approval and cancel, maintenance blocks, owner analytics, and the expiry job. Every endpoint checks login, role and ownership, validates input with Zod, and paginates lists.
+- **Player app:** courts, court details, day and slot picking, booking, wallet, my bookings with cancel (the refund is shown first), and the profile.
+- **Owner app:** facilities, courts, photos, hours and prices, bookings with accept, decline and cancel, maintenance blocks, and the dashboard.
+- **Phase 1 gate:** the double-booking test passes. 500 users sending one slot at once ended with exactly one booking, three runs out of three.
+
+Part 11 (hardening and first deploy) is in progress. The local checks are done: the full test suite, the booking rush, a read-endpoint load check, the endpoint review, Row Level Security on every table, and a secrets scan of the history. What remains is the first manual deploy and a release APK pointing at it (see [Deploying](#deploying)), then the phase review and the `phase-1` tag.
 
 ## Build plan
 
@@ -89,6 +98,8 @@ pnpm --filter api cron              # optional: calls the expiry tick every minu
 
 `INTERNAL_TICK_SECRET` is any random string of 16 or more characters. Without it the tick is closed to everyone, and requests waiting for owner approval never expire locally.
 
+`pnpm --filter api start` loads `../.env`, so use it only where that file exists. To run the built API without one, set the variables yourself and run `node api/dist/main.js` (this is what Render does). `.env.example` also lists the optional `PORT`, `TICK_URL`, `API_RATE_LIMIT` and `BOOKING_RATE_LIMIT`.
+
 In a second window, with the phone connected by USB:
 
 ```powershell
@@ -120,4 +131,28 @@ The file appears in `mobile\android\app\build\outputs\apk\release\app-release.ap
 
 The most important test sends many bookings for one slot and checks that exactly one succeeds. Run k6 load tests only against the local API, never against free hosts.
 
+```powershell
+pnpm -r lint
+pnpm -r typecheck
+pnpm -r --if-present test           # the same three checks CI runs
+pnpm --filter api test double-booking   # one API test file, by name
+```
+
+The API tests include one per rule that matters most: `double-booking` (BKG-2), `ownership` and `owner-routes` (an owner gets 403 on another owner's court, and every `/owner` route is checked for login, role and ownership), `refunds`, `throttling`, and `rls` (Row Level Security is on for every table, and Supabase's REST endpoint shows and changes nothing). The `rls` test needs the database that Supabase's REST service reads. Locally that is `DATABASE_URL`. In CI the other tests use a separate PostgreSQL service, so CI sets `SUPABASE_DB_URL` for it.
+
+Load tests need the API started with higher limits, because the defaults would throttle them. Start it in one window, then run k6 in another (the keys come from `.env`):
+
+```powershell
+$env:BOOKING_RATE_LIMIT = "1000"; pnpm --filter api start     # for booking-rush.js
+$env:API_RATE_LIMIT = "100000"; pnpm --filter api start       # for normal-load.js
+k6 run -e SUPABASE_ANON_KEY=... -e SUPABASE_SERVICE_ROLE_KEY=... load-tests/booking-rush.js
+k6 run -e SUPABASE_ANON_KEY=... -e SUPABASE_SERVICE_ROLE_KEY=... load-tests/normal-load.js   # add -e DURATION=5m for the full NFR run
+```
+
+Both scripts create a few real test users in the local Supabase and leave them behind. Their headers say more.
+
 API tests sign in real test users, so start the local Supabase stack first (`supabase start`) and fill the Supabase keys in `.env` from `supabase status -o env`. Court photos and profile photos (under `profiles/<id>/`) use a `court-images` storage bucket declared in `supabase/config.jsonc`; `supabase start` creates it, and on a stack that is already running `supabase seed buckets` does. The API checks logins against Supabase's published signing keys, so a hosted project must use asymmetric JWT signing keys.
+
+## Deploying
+
+The demo deploy uses the free tiers of hosted Supabase (database, login, photos) and Render (the API), as chosen in the spec. `render.yaml` is the Render blueprint, and `docs/deploy.md` has the steps: create the project, run the migrations, create the Render service, schedule the one-minute tick, and build a release APK that points at it. Hosted keys go in `.env.deploy` or in Render's dashboard, never in `.env` and never in Git. Daily work stays on the local stack.

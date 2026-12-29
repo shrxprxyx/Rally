@@ -109,6 +109,28 @@ cd mobile
 npx expo run:android
 ```
 
+## API routes
+
+All routes start with `/v1` and need a Supabase access token, except the two marked public. Roles are enforced on the server: `/owner/*` is for court owners only, and the rest allow any signed-in user unless noted.
+
+| Route | Who | Purpose |
+| --- | --- | --- |
+| `GET /health` | public | Health check |
+| `POST /internal/tick` | public, needs `INTERNAL_TICK_SECRET` | Expire booking requests that waited too long for owner approval |
+| `GET /me`, `PATCH /me` | any user | Read or update own profile |
+| `POST /me/photo-upload` | any user | Get an upload URL for a profile photo |
+| `GET /me/wallet`, `POST /me/wallet/top-up` | player, owner | Read the simulated wallet or add money |
+| `GET /courts`, `GET /courts/:id`, `GET /courts/:id/slots` | player, owner | Find courts, see one court, and list its slots |
+| `POST /bookings`, `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel` | player, owner | Book a slot, list or read own bookings, cancel with a refund |
+| `POST /owner/facilities`, `GET /owner/facilities`, `GET /owner/facilities/:id`, `PATCH /owner/facilities/:id` | owner | Manage own facilities |
+| `POST /owner/facilities/:id/courts`, `GET /owner/facilities/:id/courts` | owner | Add or list the courts of a facility |
+| `PATCH /owner/courts/:id` | owner | Edit a court |
+| `PUT /owner/courts/:id/prices`, `PUT /owner/courts/:id/hours` | owner | Replace a court's prices or opening hours |
+| `POST /owner/courts/:id/uploads`, `POST /owner/courts/:id/images`, `DELETE /owner/courts/:id/images/:imageId` | owner | Get an upload URL, attach a photo, remove a photo |
+| `GET /owner/courts/:id/blocks`, `POST /owner/courts/:id/blocks`, `DELETE /owner/courts/:id/blocks/:blockId` | owner | List, add or remove maintenance blocks |
+| `GET /owner/bookings`, `POST /owner/bookings/:id/approve`, `/reject`, `/cancel` | owner | See bookings on own courts, accept, decline or cancel them |
+| `GET /owner/analytics` | owner | Dashboard numbers |
+
 ## Build an APK
 
 ```powershell

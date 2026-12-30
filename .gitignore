@@ -2,6 +2,7 @@
 node_modules
 dist
 mobile/android
-docs
+docs/phase-1
+docs/ss
 .env.*
 !.env.example

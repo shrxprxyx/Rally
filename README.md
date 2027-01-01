@@ -10,7 +10,7 @@ Full requirements: [docs/Court App Software Requirements Specification.md](docs/
 
 **Out of scope:** AI features, real payments, app store release and iPhone push notifications.
 
-**Constraints:** one developer on Windows, ₹0 cost with no payment card on any service, everything runs locally for daily work. A free demo deploy (Render and hosted Supabase) is prepared but not live yet.
+**Constraints:** one developer on Windows, ₹0 cost with no payment card on any service, everything runs locally for daily work. A free demo deploy (Render and hosted Supabase) was run once on 1 Jan 2027 (see [Deploying](#deploying)).
 
 ## Roles
 
@@ -49,14 +49,14 @@ Outside the packages: `load-tests` holds the k6 scripts (`booking-rush.js`, `nor
 
 ## Where it stands
 
-Phase 1 (booking) is nearly done, with plans per part in [docs/phase-1](docs/phase-1/README.md). Parts 1 to 10 are built, and the acceptance run on a real phone passed on 27 Dec 2026: an owner registers a facility and a court, the developer verifies it, a player books it, the owner cancels with a full refund, and a blocked time range stops bookings.
+Phase 1 (booking) is done and tagged `phase-1`, with plans per part in [docs/phase-1](docs/phase-1/README.md) and the review in [docs/phase-1-review.md](docs/phase-1-review.md). Parts 1 to 11 are built, and the acceptance run on a real phone passed on 27 Dec 2026: an owner registers a facility and a court, the developer verifies it, a player books it, the owner cancels with a full refund, and a blocked time range stops bookings.
 
 - **API:** accounts and roles, courts, prices and slots, booking with a simulated wallet, refunds, owner approval and cancel, maintenance blocks, owner analytics, and the expiry job. Every endpoint checks login, role and ownership, validates input with Zod, and paginates lists.
 - **Player app:** courts, court details, day and slot picking, booking, wallet, my bookings with cancel (the refund is shown first), and the profile.
 - **Owner app:** facilities, courts, photos, hours and prices, bookings with accept, decline and cancel, maintenance blocks, and the dashboard.
 - **Phase 1 gate:** the double-booking test passes. 500 users sending one slot at once ended with exactly one booking, three runs out of three.
 
-Part 11 (hardening and first deploy) is in progress. The local checks are done: the full test suite, the booking rush, a read-endpoint load check, the endpoint review, Row Level Security on every table, and a secrets scan of the history. What remains is the first manual deploy and a release APK pointing at it (see [Deploying](#deploying)), then the phase review and the `phase-1` tag.
+Part 11 (hardening and first deploy) is done: the full test suite, the booking rush, a read-endpoint load check, the endpoint review, Row Level Security on every table, a secrets scan of the history, and a first deploy with a release APK on a phone. On the hosted deploy an owner registered a facility and a court, the developer verified it, and a player booked a slot. The court photo upload and owner cancel with refund were not re-run there. Phase 2 (games) is next.
 
 ## Build plan
 

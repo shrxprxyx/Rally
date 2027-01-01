@@ -2,7 +2,7 @@
 
 Phase 1, part 11, tasks 7 and 8. The goal is to learn what breaks, not to run production. The hosts are the ones in SRS section 6: hosted Supabase for the database, login and photos, and Render for the API. Both free, demo only. Daily work still uses the local API.
 
-**Status:** written before the first deploy. Nothing below has been run against a hosted project yet. When you do it, fix any step that turns out wrong and add what broke under "What broke" at the end.
+**Status:** run once on 1 Jan 2027. Steps 1 to 6 worked, with the fixes listed under "What broke" at the end. On the release APK, an owner registered a facility and a court and set hours and a price, the facility was set to `verified`, and a player topped up the wallet and booked a slot. Not checked on the hosted project: the court photo upload, and owner cancel with refund.
 
 ## Before you start
 
@@ -82,7 +82,7 @@ Check it: `select * from net._http_response order by created desc limit 5;` shou
 | `POST /v1/internal/tick` without the header | 401 |
 | `POST /v1/internal/tick` with `x-internal-secret` | 200 |
 | `GET /v1/courts?lat=13.08&lng=80.27` with no login | 401 |
-| `GET https://<project>.supabase.co/rest/v1/profiles` with the anon key | `[]` (Row Level Security) |
+| `GET https://<project>.supabase.co/rest/v1/profiles` with the anon or publishable key | `[]`, or 401 `permission denied for table profiles` when "Grant API access to new tables automatically" is off. Either way no rows come back |
 
 Run no k6 test against the hosted API. The rush and load tests are for the local API only.
 
@@ -103,4 +103,11 @@ Run no k6 test against the hosted API. The rush and load tests are for the local
 
 ## What broke
 
-The migration failed with must be owner of table spatial_ref_sys because Supabase's "Enable RLS on new tables automatically" option installs an event trigger (ensure_rls) that tries to enable RLS on PostGIS's own table. Fix: run alter event trigger ensure_rls disable; before the migration and enable it again afterwards. Or leave that option off when creating the project.
+- The migration failed with `must be owner of table spatial_ref_sys`. Supabase's "Enable RLS on new tables automatically" option installs an event trigger (`ensure_rls`) that tries to enable RLS on PostGIS's own table. Fix: run `alter event trigger ensure_rls disable;` before the migration and `enable` it again afterwards. Or leave that option off when creating the project.
+- The dashboard shows new-format keys (`sb_publishable_...`, `sb_secret_...`) first. The API sends `SUPABASE_SERVICE_ROLE_KEY` as a Bearer token to Storage, which assumes a JWT, so the legacy `service_role` key (under **API Keys > Legacy anon, service_role API keys**) was used. The app worked with the publishable key as `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+- New accounts could not sign in: "Confirm email" was on for the hosted project. Turning it off does not confirm accounts that already exist, so delete them or confirm them in **Authentication > Users**.
+- Supabase rejected `example.com` addresses as invalid on sign-up. Use a real domain for test accounts.
+- The REST check on `profiles` returned a permission error and not `[]`, because the project was created with "Grant API access to new tables automatically" off. No rows are exposed either way.
+- Approving a facility uses `verification_status` (`pending`, `verified`, `rejected`), not `status`: `update facilities set verification_status = 'verified' where verification_status = 'pending';`.
+- The screen was covered by the keyboard on Android (edge to edge, so `adjustResize` does nothing). Fixed in `Screen.tsx` with a `KeyboardAvoidingView`.
+- `expo prebuild` printed `EBUSY: resource busy or locked` when removing the `android` folder. The build still worked. If the cleartext setting looks stale, stop Gradle (`.\gradlew --stop`) and prebuild with `--clean`.

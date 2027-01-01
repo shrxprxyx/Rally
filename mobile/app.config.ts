@@ -12,6 +12,10 @@ if (fs.existsSync(rootEnvFile)) {
   }
 }
 
+const usesCleartextTraffic = [process.env.EXPO_PUBLIC_API_URL, process.env.EXPO_PUBLIC_SUPABASE_URL].some((url) =>
+  url?.trim().startsWith('http://'),
+);
+
 // google-services.json comes from Firebase and is never committed.
 const googleServicesFile = './google-services.json';
 
@@ -60,8 +64,9 @@ const config: ExpoConfig = {
     // Owners pick court photos from the gallery (part 10). The camera is already declared for QR scanning,
     // and nothing records audio, so the picker asks for neither.
     ['expo-image-picker', { photosPermission: 'Rally uses your photos for your profile picture and your courts.', cameraPermission: false, microphonePermission: false }],
-    // Phase 0 only: lets release APKs call a plain-http local API.
-    ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
+    // A local build reaches the API and Supabase over plain http through `adb reverse`, so it needs cleartext traffic.
+    // A build pointing at hosted https URLs does not, and then Android refuses plain http.
+    ['expo-build-properties', { android: { usesCleartextTraffic } }],
   ],
   experiments: { typedRoutes: true },
 };
